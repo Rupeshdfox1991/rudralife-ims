@@ -692,6 +692,13 @@ export interface Sale {
   lines: SaleLine[]
   subtotal: number
   discountTotal: number
+  /** Optional shipping fee added on top of (subtotal − discountTotal) when the
+   *  order is a website sale that the office is dispatching themselves. Stored
+   *  in INR. Excluded from `discountTotal` and from per-line totals so reports
+   *  that sum line revenue stay clean. `shippingScope` flags whether the
+   *  customer is being charged a domestic or international shipping rate. */
+  shippingCost?: number
+  shippingScope?: 'domestic' | 'international'
   grandTotal: number
   paidTotal: number
   dueTotal: number

@@ -19,21 +19,39 @@ export function buildBeadBarcode(mukhi: Mukhi, gradeCode: string, seq: number, d
   return `RUD${mukhiCode(mukhi)}${(gradeCode || 'NA').toUpperCase()}${yyyy}${mm}${padded}`
 }
 
-/** First 3 alphabetic letters of a standalone product's name → barcode prefix (e.g. "Saraswati Bandh" → "SAR"). */
-export function productPrefix(name: string): string {
-  return (name.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'PRD').padEnd(3, 'X')
+/**
+ * Assembled-product category — drives the leading letter on the product
+ * barcode so a finished Mala / Bandh / Combination can never share its prefix
+ * with a single bead variety (e.g. the Gauri-Shankar single bead is `GAU…`
+ * and the Gauri-Shankar Kantha mala is `MGAU…`).
+ *   B = Bandh, C = Combination, M = Mala, X = Custom (ad-hoc / no SKU)
+ */
+export type AssembledCategory = 'bandh' | 'combination' | 'mala' | 'custom'
+
+const CATEGORY_LETTER: Record<AssembledCategory, string> = {
+  bandh: 'B',
+  combination: 'C',
+  mala: 'M',
+  custom: 'X',
+}
+
+/** Category letter + first 3 alphabetic letters of the product name → 4-char
+ *  barcode prefix (e.g. "Saraswati Bandh" + bandh → "BSAR"). */
+export function productPrefix(name: string, category: AssembledCategory = 'custom'): string {
+  const stem = (name.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'PRD').padEnd(3, 'X')
+  return `${CATEGORY_LETTER[category]}${stem}`
 }
 
 /**
  * Standalone-product barcode (price-print label only — NOT the RUD bead identity):
- * the product's 3-letter prefix + the same date/seq logic → <PRE><YYYY><MM><seq>,
- * e.g. SAR20260500001 (Saraswati Bandh).
+ * the product's prefix from `productPrefix()` + the same date/seq logic →
+ * <PRE><YYYY><MM><seq>, e.g. BSAR20260500001 (Bandh + Saraswati).
  */
-export function buildProductBarcode(prefix3: string, seq: number, date: Date = new Date()): string {
+export function buildProductBarcode(prefix: string, seq: number, date: Date = new Date()): string {
   const yyyy = date.getFullYear()
   const mm = String(date.getMonth() + 1).padStart(2, '0')
   const padded = String(seq).padStart(5, '0')
-  return `${prefix3.toUpperCase().slice(0, 3)}${yyyy}${mm}${padded}`
+  return `${prefix.toUpperCase()}${yyyy}${mm}${padded}`
 }
 
 /** Async — render a QR PNG data URL for a payload (used on certificates & detail). */

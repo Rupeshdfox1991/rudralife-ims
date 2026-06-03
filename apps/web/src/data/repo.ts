@@ -218,7 +218,7 @@ export const repo = {
   // -------------------------------------------------------------------------
   async createBatch(
     input: { vendorId: ID; locationId?: ID; receivedByUserId: ID; notes?: string },
-    lotInputs: { mukhi: number; quantity: number; purchasePrice: number; locationId?: ID }[],
+    lotInputs: { mukhi?: number; varietyName?: string; quantity: number; purchasePrice: number; locationId?: ID }[],
     _actor: ID,
   ): Promise<PurchaseBatch> {
     void _actor
@@ -229,6 +229,7 @@ export const repo = {
       notes: input.notes,
       lots: lotInputs.map((li) => ({
         mukhi: li.mukhi,
+        varietyName: li.varietyName,
         quantity: li.quantity,
         purchasePrice: li.purchasePrice,
         locationId: li.locationId,
@@ -239,8 +240,8 @@ export const repo = {
     return res.batch
   },
 
-  /** Update a lot's counted quantity / purchase price (and Mukhi / store while still uninspected). */
-  async updateLot(lotId: ID, patch: { quantity?: number; purchasePrice?: number; mukhi?: number; locationId?: ID }, _actor: ID): Promise<Lot> {
+  /** Update a lot's counted quantity / purchase price (and grade / store while still uninspected). */
+  async updateLot(lotId: ID, patch: { quantity?: number; purchasePrice?: number; mukhi?: number; varietyName?: string; locationId?: ID }, _actor: ID): Promise<Lot> {
     void _actor
     const res = await api.patch<{ lot: Lot }>(`/api/lots/${lotId}`, patch)
     upsertLocalLot(res.lot)
@@ -278,7 +279,7 @@ export const repo = {
   },
 
   /** Add a new lot to an existing batch (starts uninspected). */
-  async addLotToBatch(batchId: ID, input: { mukhi: number; quantity: number; purchasePrice: number; locationId?: ID }, _actor: ID): Promise<void> {
+  async addLotToBatch(batchId: ID, input: { mukhi?: number; varietyName?: string; quantity: number; purchasePrice: number; locationId?: ID }, _actor: ID): Promise<void> {
     void _actor
     const res = await api.post<{ lot: Lot; batch: PurchaseBatch }>(`/api/batches/${batchId}/lots`, input)
     upsertLocalLot(res.lot)
@@ -866,7 +867,7 @@ export const repo = {
    * the caller's existing error-handling path).
    */
   async createSale(
-    input: { channel?: SaleChannel; exhibitionId?: ID; websiteOrderId?: string; logisticsProvider?: string; customerId: ID; recommenderUserId?: ID; accountantUserId?: ID; lines: Omit<SaleLine, 'id'>[]; payments: Omit<Payment, 'id' | 'saleId' | 'receivedAt'>[] },
+    input: { channel?: SaleChannel; exhibitionId?: ID; websiteOrderId?: string; logisticsProvider?: string; shippingCost?: number; shippingScope?: 'domestic' | 'international'; customerId: ID; recommenderUserId?: ID; accountantUserId?: ID; lines: Omit<SaleLine, 'id'>[]; payments: Omit<Payment, 'id' | 'saleId' | 'receivedAt'>[] },
     actor: ID,
   ): Promise<Sale | { error: string }> {
     // Closed-exhibition lock is enforced server-side (Phase 4c-4) — the API
@@ -881,6 +882,8 @@ export const repo = {
         exhibitionId: input.exhibitionId,
         websiteOrderId: input.websiteOrderId?.trim() || undefined,
         logisticsProvider: channel === 'website' ? (input.logisticsProvider?.trim() || undefined) : undefined,
+        shippingCost: channel === 'website' ? (input.shippingCost && input.shippingCost > 0 ? input.shippingCost : undefined) : undefined,
+        shippingScope: channel === 'website' && input.shippingCost && input.shippingCost > 0 ? input.shippingScope : undefined,
         customerId: input.customerId,
         recommenderUserId: input.recommenderUserId,
         accountantUserId: input.accountantUserId,

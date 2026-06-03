@@ -228,6 +228,7 @@ function InvoiceView({ sale }: { sale: Sale }) {
         <div className="w-full sm:w-72 text-sm">
           <TotalRow label="Subtotal" value={inr(sale.subtotal)} />
           {sale.discountTotal > 0 && <TotalRow label="Discount" value={`– ${inr(sale.discountTotal)}`} />}
+          {sale.shippingCost ? <TotalRow label={`Shipping${sale.shippingScope ? ` (${sale.shippingScope})` : ''}`} value={`+ ${inr(sale.shippingCost)}`} /> : null}
           <div className="border-t border-ink-300 my-1" />
           <TotalRow label="Grand total" value={inr(sale.grandTotal)} bold />
           <TotalRow label="Paid" value={inr(sale.paidTotal)} />

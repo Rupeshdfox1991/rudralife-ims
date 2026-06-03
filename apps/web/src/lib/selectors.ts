@@ -385,9 +385,13 @@ export function beadPassport(db: Database, beadId: ID): BeadPassport | undefined
   }
 }
 
-// Standalone-product catalog = active SKUs of category 'bandh' (Saraswati Bandh, etc.).
+// Standalone-product catalog = every active SKU that names an assembled product
+// (bandh, multi-bead combination, mala/kantha). 'single' SKUs describe individual
+// beads — they're the COMPONENTS used to assemble the standalone, not finished
+// items themselves — and 'loose' is reserved for semi-finished stock.
+const ASSEMBLED_PRODUCT_CATEGORIES = ['bandh', 'combination', 'mala'] as const
 export function standaloneProducts(db: Database): SKU[] {
-  return db.skus.filter((s) => s.category === 'bandh' && s.active)
+  return db.skus.filter((s) => (ASSEMBLED_PRODUCT_CATEGORIES as readonly string[]).includes(s.category) && s.active)
 }
 
 // A standalone product's price is resolved LIVE from its catalog SKU (so price

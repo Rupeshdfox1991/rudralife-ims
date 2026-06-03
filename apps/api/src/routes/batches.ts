@@ -21,19 +21,27 @@ import { Bead } from '../models/Bead.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { requirePerm } from '../middleware/auth.js'
 
+// A lot is identified by EITHER a mukhi count OR a named variety (Ganesh,
+// Gaurishankar, Trijuti, Sawar). Exactly one must be set — refined below so
+// the 400 surfaces a clear copy at the form rather than a generic schema error.
+const GradeRefine = (val: { mukhi?: number; varietyName?: string }) =>
+  (val.mukhi != null) !== (val.varietyName != null && val.varietyName.length > 0)
+
 const AddLotBody = z.object({
-  mukhi: z.number().int().min(1),
+  mukhi: z.number().int().min(1).optional(),
+  varietyName: z.string().trim().min(1).optional(),
   quantity: z.number().int().min(1),
   purchasePrice: z.number().min(0),
   locationId: z.string().optional(),
-})
+}).refine(GradeRefine, { message: 'Pick either a Mukhi count or a named variety — not both.' })
 
 const LotInputBody = z.object({
-  mukhi: z.number().int().min(1),
+  mukhi: z.number().int().min(1).optional(),
+  varietyName: z.string().trim().min(1).optional(),
   quantity: z.number().int().min(1),
   purchasePrice: z.number().min(0),
   locationId: z.string().optional(),
-})
+}).refine(GradeRefine, { message: 'Pick either a Mukhi count or a named variety — not both.' })
 
 const CreateBatchBody = z.object({
   vendorId: z.string().min(1),
@@ -47,6 +55,9 @@ const CreateBatchBody = z.object({
 const UpdateBatchBody = z.object({
   notes: z.string().optional(),
   receivedAt: z.string().datetime().optional(),
+  /** Rename the batch code in place — used to migrate placeholder seeds
+   *  (e.g. `INW-NAMED-PLACEHOLDER`) onto the real `INW-YYYY-NNNN` sequence. */
+  batchCode: z.string().trim().min(1).optional(),
 }).partial()
 
 /** Allocate next `INW-YYYY-NNNN` based on existing batch codes for this year. */
@@ -138,7 +149,8 @@ export async function batchesRoutes(app: FastifyInstance) {
       const loc = li.locationId ?? locationId ?? ''
       const lotCode = `LOT-${year}-${String(seqStart + 1 + i).padStart(4, '0')}`
       return Lot.create({
-        lotCode, batchId: batch._id, vendorId, mukhi: li.mukhi,
+        lotCode, batchId: batch._id, vendorId,
+        mukhi: li.mukhi, varietyName: li.varietyName,
         quantity: li.quantity, initialQuantity: li.quantity, purchasePrice: li.purchasePrice,
         state: 'uninspected', locationId: loc, custodianUserId: custodianByLoc.get(loc),
       })
@@ -234,7 +246,8 @@ export async function batchesRoutes(app: FastifyInstance) {
     const lotCode = `LOT-${year}-${String(seqStart + 1).padStart(4, '0')}`
     const lot = await Lot.create({
       lotCode, batchId: batch._id, vendorId: batch.vendorId,
-      mukhi: input.mukhi, quantity: input.quantity, initialQuantity: input.quantity,
+      mukhi: input.mukhi, varietyName: input.varietyName,
+      quantity: input.quantity, initialQuantity: input.quantity,
       purchasePrice: input.purchasePrice, state: 'uninspected',
       locationId: loc, custodianUserId: dest?.custodianUserId,
     })
@@ -242,14 +255,15 @@ export async function batchesRoutes(app: FastifyInstance) {
     const sib = await Lot.find({ batchId: batch._id }, { purchasePrice: 1 }).lean()
     batch.totalValue = sib.reduce((s, l) => s + (l.purchasePrice || 0), 0)
     await batch.save()
+    const gradeLabel = input.varietyName ? input.varietyName : `${input.mukhi} Mukhi`
     await Movement.create({
       entityKind: 'lot', entityId: lot._id, type: 'inward',
       toLocationId: loc || undefined, toState: 'uninspected', byUserId: actorId,
-      note: `${input.quantity}× ${input.mukhi} Mukhi (added)`,
+      note: `${input.quantity}× ${gradeLabel} (added)`,
     })
     await AuditLog.create({
       actorUserId: actorId, action: 'batch.add_lot', entityKind: 'lot', entityId: lot._id,
-      meta: { mukhi: input.mukhi },
+      meta: { mukhi: input.mukhi, varietyName: input.varietyName },
     })
     return reply.code(201).send({ lot: lot.toJSON(), batch: batch.toJSON() })
   })

@@ -128,7 +128,8 @@ function ProductBuildModal({ onClose, actor }: { onClose: () => void; actor: str
   const sku = db.skus.find((s) => s.id === skuId)
   const available = db.beads.filter((b) => b.state === 'sellable' && !b.combinationId)
   const seq = db.combinations.filter((c) => c.barcode).length + 1
-  const barcodePreview = sku ? buildProductBarcode(productPrefix(sku.title), seq) : '—'
+  const skuCategory = sku?.category === 'bandh' || sku?.category === 'combination' || sku?.category === 'mala' ? sku.category : 'custom'
+  const barcodePreview = sku ? buildProductBarcode(productPrefix(sku.title, skuCategory), seq) : '—'
 
   const toggle = (id: ID) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const addScan = () => {
@@ -152,7 +153,7 @@ function ProductBuildModal({ onClose, actor }: { onClose: () => void; actor: str
       <button className="btn-primary" disabled={!sku || selected.length === 0} onClick={create}>Create · {sku ? inr(sku.basePrice) : ''}</button>
     </>}>
       {products.length === 0 ? (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2">No standalone products defined. Add one in <strong>Catalog → Products</strong> (category <em>bandh</em>) first.</div>
+        <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2">No standalone products defined. Add one in <strong>Catalog → Products</strong> (category <em>bandh</em>, <em>combination</em>, or <em>mala</em>) first.</div>
       ) : (
         <>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -304,7 +305,11 @@ function BuildModal({ onClose, actor }: { onClose: () => void; actor: string }) 
   const toggle = (id: ID) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const suggested = selected.reduce((s, id) => s + (db.beads.find((b) => b.id === id)?.price ?? 0), 0)
   const seq = db.combinations.filter((c) => c.barcode).length + 1
-  const barcodePreview = title.trim() ? buildProductBarcode(productPrefix(title), seq) : '—'
+  // The Custom-combination flow has no SKU, so the type the operator picks
+  // (combination / mala / etc.) drives the category letter. Anything outside
+  // the assembled-product set falls back to 'custom' (X).
+  const category = type === 'combination' || type === 'mala' ? type : 'custom'
+  const barcodePreview = title.trim() ? buildProductBarcode(productPrefix(title, category), seq) : '—'
 
   return (
     <Modal open onClose={onClose} wide title="Custom combination" footer={<>

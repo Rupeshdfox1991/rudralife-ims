@@ -111,6 +111,8 @@ const SaleSchema = new Schema(
     lines: { type: [SaleLineSchema], default: [] },
     subtotal: { type: Number, required: true, min: 0 },
     discountTotal: { type: Number, default: 0, min: 0 },
+    shippingCost: { type: Number, default: 0, min: 0 },
+    shippingScope: { type: String, enum: ['domestic', 'international'] },
     grandTotal: { type: Number, required: true, min: 0 },
     paidTotal: { type: Number, default: 0, min: 0 },
     dueTotal: { type: Number, default: 0, min: 0 },

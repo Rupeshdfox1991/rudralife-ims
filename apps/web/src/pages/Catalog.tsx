@@ -246,7 +246,7 @@ function NewSkuModal({ onClose, actor }: { onClose: () => void; actor: string })
       ) : (
         <>
           <Field label="Fixed price (₹)"><input type="number" className="input" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} /></Field>
-          {category === 'bandh' && <div className="rounded-xl bg-ink-50 text-ink-500 text-xs px-3 py-2 mt-2">Standalone products are built from individual certified beads at RRTL or the store. The price-label barcode uses the first 3 letters of the title — <code>{productPrefix(title || 'Product')}</code> → <code>{productPrefix(title || 'Product')}YYYYMM00001</code>.</div>}
+          {(category === 'bandh' || category === 'combination' || category === 'mala') && <div className="rounded-xl bg-ink-50 text-ink-500 text-xs px-3 py-2 mt-2">Standalone products are built from individual certified beads at RRTL or the store. The price-label barcode is the category letter (B/C/M) + first 3 letters of the title — <code>{productPrefix(title || 'Product', category)}</code> → <code>{productPrefix(title || 'Product', category)}YYYYMM00001</code>.</div>}
         </>
       )}
       {isSingle && <label className="flex items-start gap-2 text-sm text-ink-700 mt-2"><input type="checkbox" className="mt-0.5" checked={individuallyPriced} onChange={(e) => setIndividuallyPriced(e.target.checked)} /> <span><strong>Individually priced</strong> — price set per bead by the super admin (rare items like 14 Mukhi, 1 Mukhi).</span></label>}

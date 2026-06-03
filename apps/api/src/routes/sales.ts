@@ -62,6 +62,8 @@ const CreateSaleBody = z.object({
   exhibitionId: z.string().optional(),
   websiteOrderId: z.string().optional(),
   logisticsProvider: z.string().optional(),
+  shippingCost: z.number().min(0).optional(),
+  shippingScope: z.enum(['domestic', 'international']).optional(),
   customerId: z.string().min(1),
   recommenderUserId: z.string().optional(),
   accountantUserId: z.string().optional(),
@@ -219,7 +221,12 @@ export async function salesRoutes(app: FastifyInstance) {
 
     const subtotal = input.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
     const discountTotal = input.lines.reduce((s, l) => s + l.discount, 0)
-    const grandTotal = subtotal - discountTotal
+    // Shipping is only ever billed on website orders the office dispatches —
+    // walk-in / exhibition customers walk away with the goods. Strip the value
+    // server-side so a stray client field can't sneak it onto an in-person bill.
+    const shippingCost = input.channel === 'website' ? Math.max(0, input.shippingCost ?? 0) : 0
+    const shippingScope = input.channel === 'website' && shippingCost > 0 ? input.shippingScope : undefined
+    const grandTotal = subtotal - discountTotal + shippingCost
 
     const now = new Date()
     const payments = input.payments.map((p) => ({
@@ -262,7 +269,7 @@ export async function salesRoutes(app: FastifyInstance) {
       recommenderUserId: input.recommenderUserId,
       accountantUserId: input.accountantUserId ?? actorId,
       lines: input.lines.map((l) => ({ ...l })),
-      subtotal, discountTotal, grandTotal, paidTotal, dueTotal,
+      subtotal, discountTotal, shippingCost, shippingScope, grandTotal, paidTotal, dueTotal,
       status: 'finalized',
       payments,
       editLog: [],
@@ -602,7 +609,7 @@ export async function salesRoutes(app: FastifyInstance) {
       sale.lines = input.lines as never
       sale.subtotal = input.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
       sale.discountTotal = input.lines.reduce((s, l) => s + l.discount, 0)
-      sale.grandTotal = sale.subtotal - sale.discountTotal
+      sale.grandTotal = sale.subtotal - sale.discountTotal + (sale.shippingCost ?? 0)
       recomputeSaleTotals(sale as never)
     }
     if (input.recommenderUserId && input.recommenderUserId !== sale.recommenderUserId) {

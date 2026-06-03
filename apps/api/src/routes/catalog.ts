@@ -27,17 +27,25 @@ import { requirePerm } from '../middleware/auth.js'
 
 const COMBINATION_TYPES = ['combination', 'mala', 'saraswati_bandh', 'rashtra_bandh', 'custom'] as const
 
-/** First 3 alphabetic letters of a product name → barcode prefix (mirrors web's productPrefix). */
-function productPrefix(name: string): string {
-  return (name.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'PRD').padEnd(3, 'X')
+/** Category letter prefix on assembled-product barcodes so a finished Mala /
+ *  Bandh / Combination can never share its prefix with a single bead variety
+ *  (e.g. the Gauri-Shankar single bead is `GAU…` and the Gauri-Shankar Kantha
+ *  mala is `MGAU…`). Mirrors web's productPrefix.
+ *    B = Bandh, C = Combination, M = Mala, X = Custom (ad-hoc / no SKU). */
+type AssembledCategory = 'bandh' | 'combination' | 'mala' | 'custom'
+const CATEGORY_LETTER: Record<AssembledCategory, string> = { bandh: 'B', combination: 'C', mala: 'M', custom: 'X' }
+
+function productPrefix(name: string, category: AssembledCategory = 'custom'): string {
+  const stem = (name.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'PRD').padEnd(3, 'X')
+  return `${CATEGORY_LETTER[category]}${stem}`
 }
 
 /** Standalone-product barcode (price-print label only — NOT RUD bead identity). */
-function buildProductBarcode(prefix3: string, seq: number, date = new Date()): string {
+function buildProductBarcode(prefix: string, seq: number, date = new Date()): string {
   const yyyy = date.getFullYear()
   const mm = String(date.getMonth() + 1).padStart(2, '0')
   const padded = String(seq).padStart(5, '0')
-  return `${prefix3.toUpperCase().slice(0, 3)}${yyyy}${mm}${padded}`
+  return `${prefix.toUpperCase()}${yyyy}${mm}${padded}`
 }
 
 /** CMB-YYYY-NNNN allocator — find-max on the year prefix. */
@@ -222,7 +230,10 @@ export async function catalogRoutes(app: FastifyInstance) {
 
     const code = await nextCombinationCode()
     const seq = await nextBarcodeSeq()
-    const barcode = buildProductBarcode(productPrefix(input.title), seq)
+    // Custom-combination route — the operator-picked type drives the category
+    // letter; everything outside the assembled set collapses to 'custom' (X).
+    const customCategory: AssembledCategory = input.type === 'combination' || input.type === 'mala' ? input.type : 'custom'
+    const barcode = buildProductBarcode(productPrefix(input.title, customCategory), seq)
     const combo = await Combination.create({
       code, barcode, title: input.title, type: input.type,
       componentBeadIds: input.componentBeadIds, makerUserId: input.makerUserId,
@@ -269,9 +280,18 @@ export async function catalogRoutes(app: FastifyInstance) {
 
     const code = await nextCombinationCode()
     const seq = await nextBarcodeSeq()
-    const barcode = buildProductBarcode(productPrefix(sku.title), seq)
+    const skuCategory: AssembledCategory = sku.category === 'bandh' || sku.category === 'combination' || sku.category === 'mala' ? sku.category : 'custom'
+    const barcode = buildProductBarcode(productPrefix(sku.title, skuCategory), seq)
+    // Resolve the Combination.type from the SKU category — malas and ad-hoc
+    // combinations carry through verbatim; bandhs sub-type on the title so the
+    // existing Saraswati / Rashtra reports keep matching.
     const lower = sku.title.toLowerCase()
-    const comboType = lower.includes('saraswati') ? 'saraswati_bandh' : lower.includes('rashtra') ? 'rashtra_bandh' : 'custom'
+    const comboType: typeof COMBINATION_TYPES[number] =
+      sku.category === 'mala' ? 'mala'
+      : sku.category === 'combination' ? 'combination'
+      : sku.category === 'bandh'
+        ? (lower.includes('saraswati') ? 'saraswati_bandh' : lower.includes('rashtra') ? 'rashtra_bandh' : 'custom')
+        : 'custom'
     const combo = await Combination.create({
       code, barcode, skuId: sku._id, title: sku.title, type: comboType,
       componentBeadIds: input.componentBeadIds, createdByUserId: actorId,

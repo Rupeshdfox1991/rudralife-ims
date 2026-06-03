@@ -46,6 +46,9 @@ const UpdateLotBody = z.object({
   purchasePrice: z.number().min(0).optional(),
   /** Mukhi grade fixup — only allowed while `state === 'uninspected'`. */
   mukhi: z.number().int().min(1).optional(),
+  /** Named-variety fixup — same uninspected-only gate as mukhi. Sending one
+   *  clears the other so a row can switch between Mukhi and Ganesh/etc. */
+  varietyName: z.string().trim().min(1).optional(),
   /** Transfer within Mumbai (T ↔ S ↔ MUM) before inspection. */
   locationId: z.string().optional(),
 }).partial()
@@ -85,9 +88,17 @@ export async function lotsRoutes(app: FastifyInstance) {
     if (parsed.data.purchasePrice != null) lot.purchasePrice = parsed.data.purchasePrice
     if (parsed.data.mukhi != null) {
       if (lot.state !== 'uninspected') {
-        return reply.code(409).send({ error: 'Mukhi can only be changed while the lot is uninspected.' })
+        return reply.code(409).send({ error: 'Grade can only be changed while the lot is uninspected.' })
       }
       lot.mukhi = parsed.data.mukhi
+      lot.varietyName = undefined
+    }
+    if (parsed.data.varietyName != null) {
+      if (lot.state !== 'uninspected') {
+        return reply.code(409).send({ error: 'Grade can only be changed while the lot is uninspected.' })
+      }
+      lot.varietyName = parsed.data.varietyName
+      lot.mukhi = undefined
     }
     if (parsed.data.locationId !== undefined && parsed.data.locationId !== lot.locationId) {
       if (lot.state !== 'uninspected') {

@@ -11,7 +11,23 @@ import type { Lot, Vendor, PurchaseBatch, LotState } from '@/lib/types'
 
 // Quantity & purchase price are optional — bulk buys are counted/priced later.
 // Each line picks its own store; "split" fans out into one lot per store.
-interface LotRow { mukhi: number; store: string; quantity: number; qtyT: number; qtyS: number; purchasePrice: number }
+// Each row identifies its grade as EITHER a mukhi number OR a named variety
+// (Ganesh / Gaurishankar / Trijuti / Sawar) — exactly one of the two is set.
+interface LotRow { mukhi?: number; varietyName?: string; store: string; quantity: number; qtyT: number; qtyS: number; purchasePrice: number }
+
+// Named varieties the client procures alongside regular mukhi grades. Kept as a
+// closed list because each carries its own barcode prefix downstream.
+const NAMED_VARIETIES = ['Ganesh', 'Gaurishankar', 'Trijuti', 'Sawar'] as const
+
+// Encodes a row's grade into the <select>'s value, and decodes a value back
+// into a (mukhi | varietyName) patch. Keeps the two state fields mutually
+// exclusive without an extra "type" discriminator.
+const gradeSelectValue = (row: Pick<LotRow, 'mukhi' | 'varietyName'>) =>
+  row.varietyName ? `v:${row.varietyName}` : `m:${row.mukhi ?? ''}`
+const gradeSelectPatch = (raw: string): Pick<LotRow, 'mukhi' | 'varietyName'> =>
+  raw.startsWith('v:') ? { varietyName: raw.slice(2), mukhi: undefined } : { mukhi: Number(raw.slice(2)), varietyName: undefined }
+const gradeLabel = (row: Pick<LotRow, 'mukhi' | 'varietyName'>) =>
+  row.varietyName ? row.varietyName : `${row.mukhi ?? '—'} Mukhi`
 
 // Short, human store label for a location id ('' / unknown → Unassigned).
 function storeLabel(locations: { id: string; code: string; name: string }[], locId?: string): string {
@@ -360,7 +376,7 @@ export default function Procurement() {
                                   return (
                                     <div key={root.id} className="rounded-xl border border-ink-100 p-2.5">
                                       <div className="flex items-center justify-between">
-                                        <span className="font-semibold text-ink-800">{root.mukhi} Mukhi</span>
+                                        <span className="font-semibold text-ink-800">{root.varietyName ? root.varietyName : `${root.mukhi} Mukhi`}</span>
                                         {b.consumed
                                           ? <Chip className="bg-emerald-100 text-emerald-700">Consumed</Chip>
                                           : b.ntRemaining ? <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip> : null}
@@ -489,17 +505,18 @@ function NewBatchModal({ onClose, actor, onAddVendor }: { onClose: () => void; a
   const setRow = (i: number, patch: Partial<LotRow>) => setRows((arr) => arr.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
 
   const submit = async () => {
-    const lots: { mukhi: number; quantity: number; purchasePrice: number; locationId?: string }[] = []
+    const lots: { mukhi?: number; varietyName?: string; quantity: number; purchasePrice: number; locationId?: string }[] = []
     rows.forEach((r) => {
+      const grade = { mukhi: r.varietyName ? undefined : r.mukhi, varietyName: r.varietyName }
       if (r.store === 'split') {
         const qT = r.qtyT || 0, qS = r.qtyS || 0
         const tot = qT + qS
         const price = r.purchasePrice || 0
         const priceT = tot > 0 ? Math.round((price * qT) / tot) : Math.round(price / 2)
-        lots.push({ mukhi: r.mukhi, quantity: qT, purchasePrice: priceT, locationId: storeT?.id })
-        lots.push({ mukhi: r.mukhi, quantity: qS, purchasePrice: price - priceT, locationId: storeS?.id })
+        lots.push({ ...grade, quantity: qT, purchasePrice: priceT, locationId: storeT?.id })
+        lots.push({ ...grade, quantity: qS, purchasePrice: price - priceT, locationId: storeS?.id })
       } else {
-        lots.push({ mukhi: r.mukhi, quantity: r.quantity || 0, purchasePrice: r.purchasePrice || 0, locationId: r.store || undefined })
+        lots.push({ ...grade, quantity: r.quantity || 0, purchasePrice: r.purchasePrice || 0, locationId: r.store || undefined })
       }
     })
     try {
@@ -530,15 +547,18 @@ function NewBatchModal({ onClose, actor, onAddVendor }: { onClose: () => void; a
         </div>
       </Field>
 
-      <div className="label">Lots — each Mukhi line goes to its own store. Quantity{showCost ? ' & price' : ''} optional; price is the total for that line.</div>
+      <div className="label">Lots — each grade line (Mukhi or named variety) goes to its own store. Quantity{showCost ? ' & price' : ''} optional; price is the total for that line.</div>
       <div className="space-y-2 mb-3">
         {rows.map((row, i) => {
           const split = row.store === 'split'
           return (
             <div key={i} className="rounded-xl border border-ink-100 bg-ink-50/40 p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <select className="input flex-1" value={row.mukhi} onChange={(e) => setRow(i, { mukhi: Number(e.target.value) })}>
-                  {Array.from({ length: 21 }, (_, n) => n + 1).map((m) => <option key={m} value={m}>{m} Mukhi</option>)}
+                <select className="input flex-1" value={gradeSelectValue(row)} onChange={(e) => setRow(i, gradeSelectPatch(e.target.value))}>
+                  {Array.from({ length: 21 }, (_, n) => n + 1).map((m) => <option key={`m${m}`} value={`m:${m}`}>{m} Mukhi</option>)}
+                  <optgroup label="Named varieties">
+                    {NAMED_VARIETIES.map((v) => <option key={`v${v}`} value={`v:${v}`}>{v}</option>)}
+                  </optgroup>
                 </select>
                 <select className="input flex-1" value={row.store} onChange={(e) => setRow(i, { store: e.target.value })}>
                   {storeS && <option value={storeS.id}>Store S — Warehouse</option>}
@@ -586,7 +606,7 @@ function EditLotModal({ lot, actor, onClose }: { lot: Lot; actor: string; onClos
   return (
     <Modal
       open onClose={onClose}
-      title={`Update ${lot.mukhi} Mukhi · ${lot.lotCode}`}
+      title={`Update ${lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`} · ${lot.lotCode}`}
       footer={<>
         <button className="btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn-primary" onClick={save}>Save</button>
@@ -601,7 +621,7 @@ function EditLotModal({ lot, actor, onClose }: { lot: Lot; actor: string; onClos
   )
 }
 
-interface WLot { id?: string; lotCode?: string; mukhi: number; quantity: number; purchasePrice: number; state?: LotState; store: string }
+interface WLot { id?: string; lotCode?: string; mukhi?: number; varietyName?: string; quantity: number; purchasePrice: number; state?: LotState; store: string }
 
 function EditBatchModal({ batch, actor, onClose }: { batch: PurchaseBatch; actor: string; onClose: () => void }) {
   const db = useDb()
@@ -613,7 +633,7 @@ function EditBatchModal({ batch, actor, onClose }: { batch: PurchaseBatch; actor
   const [vendorId, setVendorId] = useState(batch.vendorId)
   const [receivedAt, setReceivedAt] = useState(batch.receivedAt.slice(0, 10))
   const [notes, setNotes] = useState(batch.notes ?? '')
-  const [lots, setLots] = useState<WLot[]>(existing.map((l) => ({ id: l.id, lotCode: l.lotCode, mukhi: l.mukhi, quantity: l.quantity, purchasePrice: l.purchasePrice, state: l.state, store: l.locationId })))
+  const [lots, setLots] = useState<WLot[]>(existing.map((l) => ({ id: l.id, lotCode: l.lotCode, mukhi: l.mukhi, varietyName: l.varietyName, quantity: l.quantity, purchasePrice: l.purchasePrice, state: l.state, store: l.locationId })))
   const [removedIds, setRemovedIds] = useState<string[]>([])
   const [err, setErr] = useState('')
 
@@ -632,12 +652,13 @@ function EditBatchModal({ batch, actor, onClose }: { batch: PurchaseBatch; actor
       let blocked = ''
       for (const id of removedIds) { const r = await repo.removeLot(id, actor); if (!r.ok) blocked = r.error ?? 'Could not remove a lot.' }
       for (const l of lots) {
+        const grade = { mukhi: l.varietyName ? undefined : l.mukhi, varietyName: l.varietyName }
         if (l.id) {
           if (l.state === 'uninspected') {
-            await repo.updateLot(l.id, showCost ? { mukhi: l.mukhi, quantity: l.quantity, purchasePrice: l.purchasePrice, locationId: l.store } : { mukhi: l.mukhi, quantity: l.quantity, locationId: l.store }, actor)
+            await repo.updateLot(l.id, showCost ? { ...grade, quantity: l.quantity, purchasePrice: l.purchasePrice, locationId: l.store } : { ...grade, quantity: l.quantity, locationId: l.store }, actor)
           }
         } else {
-          await repo.addLotToBatch(batch.id, { mukhi: l.mukhi, quantity: l.quantity, purchasePrice: showCost ? l.purchasePrice : 0, locationId: l.store || undefined }, actor)
+          await repo.addLotToBatch(batch.id, { ...grade, quantity: l.quantity, purchasePrice: showCost ? l.purchasePrice : 0, locationId: l.store || undefined }, actor)
         }
       }
       if (blocked) { setErr(blocked); return }
@@ -665,7 +686,7 @@ function EditBatchModal({ batch, actor, onClose }: { batch: PurchaseBatch; actor
 
       <div className="label">Lots — each line has its own store; uninspected lots are editable, inspected/certified lots are locked</div>
       <div className="grid grid-cols-12 gap-2 px-1 mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
-        <div className={showCost ? 'col-span-2' : 'col-span-3'}>Mukhi</div>
+        <div className={showCost ? 'col-span-2' : 'col-span-3'}>Grade</div>
         <div className="col-span-3">Store</div>
         <div className="col-span-2">Qty</div>
         {showCost && <div className="col-span-2">Price</div>}
@@ -677,8 +698,11 @@ function EditBatchModal({ batch, actor, onClose }: { batch: PurchaseBatch; actor
           const locked = !!(lot.id && lot.state && lot.state !== 'uninspected')
           return (
             <div key={lot.id ?? `new-${i}`} className="grid grid-cols-12 gap-2 items-center">
-              <select className={`input disabled:bg-ink-50 disabled:text-ink-400 ${showCost ? 'col-span-2' : 'col-span-3'}`} disabled={locked} value={lot.mukhi} onChange={(e) => setLot(i, { mukhi: Number(e.target.value) })}>
-                {Array.from({ length: 21 }, (_, n) => n + 1).map((m) => <option key={m} value={m}>{m} Mukhi</option>)}
+              <select className={`input disabled:bg-ink-50 disabled:text-ink-400 ${showCost ? 'col-span-2' : 'col-span-3'}`} disabled={locked} value={gradeSelectValue(lot)} onChange={(e) => setLot(i, gradeSelectPatch(e.target.value))}>
+                {Array.from({ length: 21 }, (_, n) => n + 1).map((m) => <option key={`m${m}`} value={`m:${m}`}>{m} Mukhi</option>)}
+                <optgroup label="Named varieties">
+                  {NAMED_VARIETIES.map((v) => <option key={`v${v}`} value={`v:${v}`}>{v}</option>)}
+                </optgroup>
               </select>
               {locked ? (
                 <div className="col-span-3"><Chip className="bg-ink-100 text-ink-600">{storeLabel(db.locations, lot.store)}</Chip></div>

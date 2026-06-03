@@ -67,6 +67,11 @@ function NewSale({ onDone }: { onDone: () => void }) {
   // BillDetail. Empty string means "not set yet"; "Other" means custom.
   const [logisticsProvider, setLogisticsProvider] = useState('')
   const [logisticsProviderCustom, setLogisticsProviderCustom] = useState('')
+  // Shipping fee billed to the customer on website orders. Default domestic —
+  // most online orders ship inside India. Zero cost ⇒ scope is meaningless and
+  // gets dropped server-side.
+  const [shippingCost, setShippingCost] = useState<number>(0)
+  const [shippingScope, setShippingScope] = useState<'domestic' | 'international'>('domestic')
   // Customer is null until the billing person looks them up (or creates a new one).
   // The legacy "first customer in dropdown" auto-selection is intentionally gone —
   // every bill must explicitly resolve to a known customer record.
@@ -121,13 +126,18 @@ function NewSale({ onDone }: { onDone: () => void }) {
       setWebsiteOrderId('')
       setLogisticsProvider('')
       setLogisticsProviderCustom('')
+      setShippingCost(0)
+      setShippingScope('domestic')
       setPays((ps) => ps.map((p) => isWebsiteGateway(p.mode) ? { mode: 'cash', amount: p.amount } : p))
     }
   }, [channel])
 
   const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0)
   const discountTotal = lines.reduce((s, l) => s + l.discount, 0)
-  const grand = subtotal - discountTotal
+  // Shipping only applies on website bills; the input is hidden otherwise so
+  // `effectiveShipping` mirrors what the server will store + invoice render.
+  const effectiveShipping = channel === 'website' ? Math.max(0, shippingCost || 0) : 0
+  const grand = subtotal - discountTotal + effectiveShipping
   const paid = pays.filter((p) => p.mode !== 'credit').reduce((s, p) => s + (p.amount || 0), 0)
   const due = Math.max(0, grand - paid)
 
@@ -173,6 +183,8 @@ function NewSale({ onDone }: { onDone: () => void }) {
       channel, exhibitionId: exhibitionId || undefined, customerId, recommenderUserId: billRecommenderUserId, accountantUserId: user?.id,
       websiteOrderId: channel === 'website' ? websiteOrderId.trim() : undefined,
       logisticsProvider: resolvedProvider,
+      shippingCost: channel === 'website' ? effectiveShipping : undefined,
+      shippingScope: channel === 'website' && effectiveShipping > 0 ? shippingScope : undefined,
       lines: saleLines,
       payments: pays.filter((p) => p.amount > 0 || p.mode === 'credit').map((p) => ({
         mode: p.mode, amount: p.amount,
@@ -231,6 +243,35 @@ function NewSale({ onDone }: { onDone: () => void }) {
               {logisticsProvider === OTHER_PROVIDER && (
                 <input className="input mt-2" placeholder="Courier name" value={logisticsProviderCustom} onChange={(e) => setLogisticsProviderCustom(e.target.value)} />
               )}
+            </Field>
+            <Field label="Shipping cost" hint="Charged to the customer on top of the line items. Pick Domestic for India shipments, International for the rest. Leave at 0 if shipping is free or already absorbed into the item price.">
+              <div className="mt-2 flex gap-2">
+                <div className="inline-flex rounded-xl border border-ink-200 bg-white p-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShippingScope('domestic')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${shippingScope === 'domestic' ? 'bg-brand-600 text-white' : 'text-ink-600 hover:text-ink-900'}`}
+                  >
+                    Domestic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShippingScope('international')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${shippingScope === 'international' ? 'bg-brand-600 text-white' : 'text-ink-600 hover:text-ink-900'}`}
+                  >
+                    International
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  step="1"
+                  className="input"
+                  placeholder={`Shipping ₹ (${shippingScope})`}
+                  value={shippingCost || ''}
+                  onChange={(e) => setShippingCost(Math.max(0, Number(e.target.value) || 0))}
+                />
+              </div>
             </Field>
             <Field label="Recommender for this bill" hint="Pick a recommender if this order came in through a referral; leave on 'Direct sale' for cold web orders.">
               <select className="input mt-2" value={recommenderUserId} onChange={(e) => setRecommenderUserId(e.target.value)}>
@@ -330,6 +371,7 @@ function NewSale({ onDone }: { onDone: () => void }) {
         <Card className="p-4">
           <Row label="Subtotal" value={inr(subtotal)} />
           <Row label="Discount" value={`– ${inr(discountTotal)}`} />
+          {effectiveShipping > 0 && <Row label={`Shipping (${shippingScope})`} value={`+ ${inr(effectiveShipping)}`} />}
           <div className="border-t border-ink-100 my-2" />
           <Row label="Grand total" value={inr(grand)} bold />
           <Row label="Paid" value={inr(paid)} />
