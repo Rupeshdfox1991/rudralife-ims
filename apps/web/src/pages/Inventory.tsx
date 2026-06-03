@@ -286,6 +286,19 @@ export function TransferIn() {
   const [err, setErr] = useState('')
   const [done, setDone] = useState('')
 
+  // Wraps locationDisplayName with a "[CLOSED]" tag for exhibitions whose
+  // super admin has wound them down. Stock can still legitimately come back
+  // from a closed exhibition (orphan recovery), but the visual cue tells the
+  // operator they're handling end-of-event reconciliation, not active stock.
+  const labelForReturn = (locId: ID) => {
+    const loc = db.locations.find((l) => l.id === locId)
+    const ex = loc?.type === 'exhibition' && loc.exhibitionId
+      ? db.exhibitions.find((e) => e.id === loc.exhibitionId)
+      : null
+    const suffix = ex?.status === 'closed' ? ' [CLOSED]' : ''
+    return `${locationDisplayName(db, locId)}${suffix}`
+  }
+
   const sourceLocs = useMemo(() => {
     const ids = new Set<string>([...outBeads.map((b) => sourceLocOfBead(b)), ...outCombos.map((c) => sourceLocOfCombo(c))])
     return db.locations.filter((l) => ids.has(l.id))
@@ -303,11 +316,11 @@ export function TransferIn() {
     const cb = combos
       .filter((c) => comboMatches(db, c, scan))
       .slice(0, 5)
-      .map((c) => { const inTransit = inTransitDest.combo.has(c.id); return { kind: 'combination' as const, id: c.id, label: `${c.barcode} · ${c.title} — ${inTransit ? 'in transit to' : 'from'} ${locationDisplayName(db, sourceLocOfCombo(c))}` } })
+      .map((c) => { const inTransit = inTransitDest.combo.has(c.id); return { kind: 'combination' as const, id: c.id, label: `${c.barcode} · ${c.title} — ${inTransit ? 'in transit to' : 'from'} ${labelForReturn(sourceLocOfCombo(c))}` } })
     const bd = beads
       .filter((b) => beadMatches(db, b, scan))
       .slice(0, 8)
-      .map((b) => { const inTransit = inTransitDest.bead.has(b.id); return { kind: 'bead' as const, id: b.id, label: `${b.barcode} · ${b.mukhi}M — ${inTransit ? 'in transit to' : 'from'} ${locationDisplayName(db, sourceLocOfBead(b))}` } })
+      .map((b) => { const inTransit = inTransitDest.bead.has(b.id); return { kind: 'bead' as const, id: b.id, label: `${b.barcode} · ${b.mukhi}M — ${inTransit ? 'in transit to' : 'from'} ${labelForReturn(sourceLocOfBead(b))}` } })
     return [...cb, ...bd]
   }, [scan, beads, combos, db])
 
@@ -352,7 +365,7 @@ export function TransferIn() {
         <Field label="Coming from (optional filter)">
           <select className="input" value={fromLoc} onChange={(e) => { setFromLoc(e.target.value); setDone('') }}>
             <option value="">Any location with returnable stock</option>
-            {sourceLocs.map((l) => <option key={l.id} value={l.id}>{locationDisplayName(db, l.id)}</option>)}
+            {sourceLocs.map((l) => <option key={l.id} value={l.id}>{labelForReturn(l.id)}</option>)}
           </select>
         </Field>
 
