@@ -1878,6 +1878,11 @@ export interface InspectionRequestSummary {
   requestedBy?: User
   /** Lots still at the bay with uninspected stock to process. */
   bayLots: Lot[]
+  /** Lots tied to this request that are still uninspected but haven't been
+   *  transferred to the bay yet — they sit at the source store waiting for
+   *  dispatch. Distinct from `bayLots` because the team can't actually start
+   *  inspecting these until they physically arrive at the bay. */
+  awaitingTransferLots: Lot[]
   /** Accepted splits — sent to RRTL (or any later post-cert state). */
   acceptedLots: Lot[]
   /** Visually rejected splits — flagged for vendor return. */
@@ -1890,6 +1895,8 @@ export interface InspectionRequestSummary {
   inspectors: User[]
   /** Pieces still pending inspection at the bay. */
   pending: number
+  /** Pieces sitting at the source store, awaiting transfer to the bay. */
+  awaitingTransferCount: number
   /** Pieces accepted at visual inspection and sent to RRTL. */
   acceptedCount: number
   /** Pieces returned to the vendor after visual rejection. */
@@ -1898,7 +1905,10 @@ export interface InspectionRequestSummary {
   certifiedCount: number
   /** Pieces rejected at RRTL stage (after visual accept). */
   rrtlRejectedCount: number
-  /** Convenience flag: bay queue is empty. */
+  /** True when EVERY linked lot has been processed — i.e. nothing is
+   *  pending at the bay AND nothing is still awaiting transfer to the bay.
+   *  A request whose lots haven't moved out of the source store yet is
+   *  NOT done — the team still needs to dispatch + inspect them. */
   done: boolean
   /** Total pieces brought into the inspection bay across all splits. */
   totalIntake: number
@@ -1910,6 +1920,13 @@ export function inspectionRequestSummary(db: Database, req: InspectionRequest): 
   const bay = db.locations.find((l) => l.type === 'inspection')
   const linked = db.lots.filter((l) => l.inspectionRequestId === req.id)
   const bayLots = linked.filter((l) => l.locationId === bay?.id && l.state === 'uninspected' && l.quantity > 0)
+  // Uninspected lots tied to this request but NOT yet at the bay — they
+  // still live at the source store. The previous summary collapsed these
+  // into "done" because they weren't at the bay, which falsely marked a
+  // request as complete the moment it was created (before stock arrived).
+  const awaitingTransferLots = linked.filter(
+    (l) => l.state === 'uninspected' && l.quantity > 0 && l.locationId !== bay?.id,
+  )
   const acceptedLots = linked.filter((l) => LAB_OR_POST_STATES.has(l.state))
   const vendorReturnLots = linked.filter((l) => l.state === 'vendor_return')
 
@@ -1929,6 +1946,7 @@ export function inspectionRequestSummary(db: Database, req: InspectionRequest): 
   const inspectors = db.users.filter((u) => inspectorIds.has(u.id))
 
   const pending = bayLots.reduce((s, l) => s + l.quantity, 0)
+  const awaitingTransferCount = awaitingTransferLots.reduce((s, l) => s + l.quantity, 0)
   // Use `initialQuantity` for accepted/vendor-returned counts so the chip
   // reads "1 accepted" even after the bulk was consumed by RRTL.
   const acceptedCount = acceptedLots.reduce((s, l) => s + (l.initialQuantity || 0), 0)
@@ -1940,10 +1958,10 @@ export function inspectionRequestSummary(db: Database, req: InspectionRequest): 
     request: req,
     sourceLocation: db.locations.find((l) => l.id === req.sourceLocationId),
     requestedBy: db.users.find((u) => u.id === req.requestedByUserId),
-    bayLots, acceptedLots, vendorReturnLots, certifiedBeads, rrtlRejectedLots, inspectors,
-    pending, acceptedCount, vendorReturnedCount, certifiedCount, rrtlRejectedCount,
-    done: pending === 0,
-    totalIntake: pending + acceptedCount + vendorReturnedCount,
+    bayLots, awaitingTransferLots, acceptedLots, vendorReturnLots, certifiedBeads, rrtlRejectedLots, inspectors,
+    pending, awaitingTransferCount, acceptedCount, vendorReturnedCount, certifiedCount, rrtlRejectedCount,
+    done: pending === 0 && awaitingTransferCount === 0,
+    totalIntake: pending + awaitingTransferCount + acceptedCount + vendorReturnedCount,
   }
 }
 

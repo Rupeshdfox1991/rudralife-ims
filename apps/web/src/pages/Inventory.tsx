@@ -668,26 +668,37 @@ function NtView() {
   const bucketOf = (l: Lot): Bucket =>
     l.locationId === storeT?.id ? 't' : l.locationId === storeS?.id ? 's' : l.locationId === lab?.id ? 'lab' : l.locationId === bay?.id ? 'insp' : 'un'
 
+  // Sort puts numbered mukhi rows first (ascending), then named-variety rows
+  // (Ganesh / Trijuti / etc.) alphabetically below them — keeps the table
+  // scannable for the most common case but never strands varietyName-only lots.
+  const gradeSortKey = (l: Lot) => l.mukhi != null ? l.mukhi : 1000 + (l.varietyName ?? 'ZZZ').charCodeAt(0)
   const ntLots = useMemo(
-    () => db.lots.filter((l) => NT_STATES.includes(l.state)).sort((a, b) => a.mukhi - b.mukhi),
+    () => db.lots.filter((l) => NT_STATES.includes(l.state)).sort((a, b) => gradeSortKey(a) - gradeSortKey(b)),
     [db.lots],
   )
   const filteredLots = bucket === 'all' ? ntLots : ntLots.filter((l) => bucketOf(l) === bucket)
   const BUCKET_LABEL: Record<Bucket, string> = { all: 'All locations', t: 'Store T (vault)', s: 'Store S (warehouse)', un: 'Unassigned', insp: 'In inspection', lab: 'At RRTL (testing)' }
 
+  // Group key is the display label — `${mukhi} Mukhi` for numbered grades or
+  // the variety name (Trijuti / Ganesh / Gaurishankar / Sawar) for named
+  // varieties. Keying by the raw `l.mukhi` (which is undefined for named
+  // varieties) collapsed every named-variety lot into the same row and
+  // rendered the label as just " Mukhi".
   const grouped = useMemo(() => {
-    const m = new Map<number, { t: number; s: number; insp: number; lab: number; un: number; total: number }>()
+    type Row = { label: string; sortKey: number; t: number; s: number; insp: number; lab: number; un: number; total: number }
+    const m = new Map<string, Row>()
     ntLots.forEach((l) => {
-      const g = m.get(l.mukhi) ?? { t: 0, s: 0, insp: 0, lab: 0, un: 0, total: 0 }
+      const label = l.varietyName ? l.varietyName : `${l.mukhi} Mukhi`
+      const g = m.get(label) ?? { label, sortKey: gradeSortKey(l), t: 0, s: 0, insp: 0, lab: 0, un: 0, total: 0 }
       if (l.locationId === storeT?.id) g.t += l.quantity
       else if (l.locationId === storeS?.id) g.s += l.quantity
       else if (l.locationId === bay?.id) g.insp += l.quantity
       else if (l.locationId === lab?.id) g.lab += l.quantity
       else g.un += l.quantity // no store assigned yet
       g.total += l.quantity
-      m.set(l.mukhi, g)
+      m.set(label, g)
     })
-    return [...m.entries()].map(([mukhi, g]) => ({ mukhi, ...g })).sort((a, b) => a.mukhi - b.mukhi)
+    return [...m.values()].sort((a, b) => a.sortKey - b.sortKey)
   }, [ntLots, storeT, storeS, lab, bay])
 
   const totals = grouped.reduce((acc, g) => ({ t: acc.t + g.t, s: acc.s + g.s, insp: acc.insp + g.insp, lab: acc.lab + g.lab, un: acc.un + g.un, total: acc.total + g.total }), { t: 0, s: 0, insp: 0, lab: 0, un: 0, total: 0 })
@@ -746,8 +757,8 @@ function NtView() {
               <div className="col-span-1 text-right">Total</div>
             </div>
             {grouped.map((g) => (
-              <div key={g.mukhi} className="grid grid-cols-12 gap-2 px-4 py-2.5 items-center text-sm">
-                <div className="col-span-3 font-semibold text-ink-900 flex items-center gap-2">{g.mukhi} Mukhi <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip></div>
+              <div key={g.label} className="grid grid-cols-12 gap-2 px-4 py-2.5 items-center text-sm">
+                <div className="col-span-3 font-semibold text-ink-900 flex items-center gap-2">{g.label} <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip></div>
                 <div className="col-span-2 text-right tabular-nums">{g.t || '—'}</div>
                 <div className="col-span-2 text-right tabular-nums">{g.s || '—'}</div>
                 <div className="col-span-1 text-right tabular-nums text-amber-700">{g.un || '—'}</div>
@@ -789,7 +800,7 @@ function NtView() {
                       const cert = db.beads.filter((b) => b.lotId === l.id).length
                       return (
                         <div key={l.id} className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2">
-                          <span className="font-medium text-ink-700">{l.mukhi} Mukhi <span className="text-ink-400">· {vendor?.code}</span></span>
+                          <span className="font-medium text-ink-700">{l.varietyName ? l.varietyName : `${l.mukhi} Mukhi`} <span className="text-ink-400">· {vendor?.code}</span></span>
                           <span className="text-ink-500 tabular-nums shrink-0">{cert}✓ · {['sent_to_lab', 'partially_certified'].includes(l.state) ? l.quantity : 0} pend</span>
                         </div>
                       )
@@ -824,7 +835,7 @@ function NtView() {
               return (
                 <div key={lot.id} className="rounded-xl border border-ink-100 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-ink-800">{lot.mukhi} Mukhi</span>
+                    <span className="font-semibold text-ink-800">{lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`}</span>
                     <div className="flex items-center gap-1.5">
                       <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip>
                       {pr ? <Chip className={pr.chip}>{pr.label}</Chip> : <Chip className={meta.chip}>{meta.label}</Chip>}
@@ -951,7 +962,7 @@ function NewInspectionRequestModal({ onClose, defaultStore }: { onClose: () => v
               <div key={lot.id} className={`rounded-xl border p-2.5 flex items-center gap-3 ${checked ? 'border-brand-300 bg-brand-50/40' : 'border-ink-100'}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(lot)} className="size-4 accent-brand-600" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-ink-800 flex items-center gap-1.5">{lot.mukhi} Mukhi <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip>{lot.state === 'partially_certified' && <Chip className="bg-indigo-100 text-indigo-700">re-inspect</Chip>}</div>
+                  <div className="text-sm font-semibold text-ink-800 flex items-center gap-1.5">{lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`} <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip>{lot.state === 'partially_certified' && <Chip className="bg-indigo-100 text-indigo-700">re-inspect</Chip>}</div>
                   <div className="text-[11px] text-ink-400">{vendorLabelOf(vendor, can('costs.view'))} · <code>{lot.lotCode}</code> · {lot.quantity} available</div>
                 </div>
                 {checked && (
@@ -1034,7 +1045,7 @@ function NewTestingRequestModal({ onClose, defaultStore }: { onClose: () => void
               <div key={lot.id} className={`rounded-xl border p-2.5 flex items-center gap-3 ${checked ? 'border-brand-300 bg-brand-50/40' : 'border-ink-100'}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(lot)} className="size-4 accent-brand-600" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-ink-800">{lot.mukhi} Mukhi <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip></div>
+                  <div className="text-sm font-semibold text-ink-800">{lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`} <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip></div>
                   <div className="text-[11px] text-ink-400">{vendorLabelOf(vendor, can('costs.view'))} · <code>{lot.lotCode}</code> · {lot.quantity} available</div>
                 </div>
                 {checked && (
@@ -1100,7 +1111,7 @@ function MoveLotModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   }
 
   return (
-    <Modal open onClose={onClose} title={`Move ${lot.mukhi} Mukhi · ${lot.lotCode}`} footer={<>
+    <Modal open onClose={onClose} title={`Move ${lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`} · ${lot.lotCode}`} footer={<>
       <button className="btn-ghost" onClick={onClose}>Cancel</button>
       <button className="btn-primary" disabled={!toLocationId || !validQty} onClick={submit}>
         {isLab ? `Send ${isPartial ? `${quantity} of ${lot.quantity}` : 'lot'} to RRTL` : `Move ${isPartial ? `${quantity} of ${lot.quantity}` : 'lot'}`}
@@ -1108,7 +1119,7 @@ function MoveLotModal({ lot, onClose }: { lot: Lot; onClose: () => void }) {
     </>}>
       {err && <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 mb-3">{err}</div>}
       <div className="text-sm text-ink-500 mb-3">
-        {lot.quantity > 0 ? `${lot.quantity} pcs` : 'Uncounted'} of <strong>{lot.mukhi} Mukhi</strong> from vendor <strong>{vendorLabelOf(vendor, can('costs.view'))}</strong>, currently <strong>{lot.locationId ? `at ${locationName(db, lot.locationId)}` : 'Unassigned'}</strong>.
+        {lot.quantity > 0 ? `${lot.quantity} pcs` : 'Uncounted'} of <strong>{lot.varietyName ? lot.varietyName : `${lot.mukhi} Mukhi`}</strong> from vendor <strong>{vendorLabelOf(vendor, can('costs.view'))}</strong>, currently <strong>{lot.locationId ? `at ${locationName(db, lot.locationId)}` : 'Unassigned'}</strong>.
       </div>
       {unassigned && (
         <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3 py-2 mb-3">

@@ -45,7 +45,7 @@ export default function Inspection() {
       ) : (
         <div className="space-y-4">
           {list.map((s) => {
-            const { request: req, bayLots, pending, acceptedCount, vendorReturnedCount, certifiedCount, done } = s
+            const { request: req, bayLots, awaitingTransferLots, pending, awaitingTransferCount, acceptedCount, vendorReturnedCount, certifiedCount, done } = s
             return (
               <Card key={req.id} className="p-4">
                 <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -55,6 +55,7 @@ export default function Inspection() {
                     <Chip className="bg-emerald-100 text-emerald-700">{acceptedCount} accepted → RRTL</Chip>
                     <Chip className="bg-orange-100 text-orange-700">{vendorReturnedCount} vendor return</Chip>
                     {certifiedCount > 0 && <Chip className="bg-violet-100 text-violet-700">{certifiedCount} certified</Chip>}
+                    {awaitingTransferCount > 0 && <Chip className="bg-sky-100 text-sky-700">{awaitingTransferCount} awaiting transfer</Chip>}
                     <Chip className={done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}>{done ? 'Done ✓' : `${pending} pending`}</Chip>
                     {canViewDetail && (
                       <button onClick={() => setDetailRequest(req)} className="inline-flex items-center gap-1 text-brand-700 hover:underline font-medium">
@@ -64,25 +65,49 @@ export default function Inspection() {
                   </div>
                 </div>
 
-                {bayLots.length === 0 ? (
+                {bayLots.length === 0 && awaitingTransferLots.length === 0 ? (
                   <p className="text-sm text-ink-400 italic">All beads in this request have been inspected.{canViewDetail && ' Open Details for the full timeline.'}</p>
                 ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {bayLots.map((lot) => {
-                      const vendor = db.vendors.find((v) => v.id === lot.vendorId)
-                      return (
-                        <div key={lot.id} className="rounded-xl border border-ink-100 p-3">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-ink-800">{lot.mukhi} Mukhi</span>
-                            <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip>
-                          </div>
-                          <div className="text-[11px] text-ink-400 mt-0.5">{vendorLabelOf(vendor, can('costs.view'))} · <code>{lot.lotCode}</code></div>
-                          <div className="text-sm text-ink-600 mt-1">{lot.quantity} pcs available to inspect</div>
-                          {lot.inspectedByUserId && <div className="text-[11px] text-ink-400 mt-0.5">Last by {userName(db, lot.inspectedByUserId)}</div>}
-                          <button className="btn-primary w-full mt-2 text-sm" onClick={() => setActive(lot)}><ClipboardCheck size={14} /> Inspect</button>
+                  <div className="space-y-3">
+                    {bayLots.length > 0 && (
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {bayLots.map((lot) => {
+                          const vendor = db.vendors.find((v) => v.id === lot.vendorId)
+                          return (
+                            <div key={lot.id} className="rounded-xl border border-ink-100 p-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-ink-800">{lot.mukhi} Mukhi</span>
+                                <Chip className="bg-amber-100 text-amber-700 font-mono">NT</Chip>
+                              </div>
+                              <div className="text-[11px] text-ink-400 mt-0.5">{vendorLabelOf(vendor, can('costs.view'))} · <code>{lot.lotCode}</code></div>
+                              <div className="text-sm text-ink-600 mt-1">{lot.quantity} pcs available to inspect</div>
+                              {lot.inspectedByUserId && <div className="text-[11px] text-ink-400 mt-0.5">Last by {userName(db, lot.inspectedByUserId)}</div>}
+                              <button className="btn-primary w-full mt-2 text-sm" onClick={() => setActive(lot)}><ClipboardCheck size={14} /> Inspect</button>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {awaitingTransferLots.length > 0 && (
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-ink-500 mb-1.5">Awaiting transfer to inspection bay</div>
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {awaitingTransferLots.map((lot) => {
+                            const vendor = db.vendors.find((v) => v.id === lot.vendorId)
+                            return (
+                              <div key={lot.id} className="rounded-xl border border-sky-200 bg-sky-50/40 p-3">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-semibold text-ink-800">{lot.mukhi} Mukhi</span>
+                                  <Chip className="bg-sky-100 text-sky-700 font-mono">NT · at {locationName(db, lot.locationId)}</Chip>
+                                </div>
+                                <div className="text-[11px] text-ink-400 mt-0.5">{vendorLabelOf(vendor, can('costs.view'))} · <code>{lot.lotCode}</code></div>
+                                <div className="text-sm text-ink-600 mt-1">{lot.quantity} pcs — dispatch to the bay before inspection can start.</div>
+                              </div>
+                            )
+                          })}
                         </div>
-                      )
-                    })}
+                      </div>
+                    )}
                   </div>
                 )}
                 {req.notes && <p className="text-xs text-ink-400 italic mt-2">{req.notes}</p>}

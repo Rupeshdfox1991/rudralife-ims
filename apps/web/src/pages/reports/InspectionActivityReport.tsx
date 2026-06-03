@@ -68,7 +68,7 @@ export default function InspectionActivityReport() {
         String(r.certifiedCount),
         String(r.rrtlRejectedCount),
         r.inspectors.map((u) => u.name).join('; '),
-        r.done ? 'Done' : `${r.pending} pending`,
+        r.done ? 'Done' : [r.pending && `${r.pending} pending`, r.awaitingTransferCount && `${r.awaitingTransferCount} awaiting transfer`].filter(Boolean).join('; '),
       ])
     }
     downloadCsv(`inspection-activity-${from || 'all'}-${to || 'now'}.csv`, rows)
@@ -187,6 +187,7 @@ export default function InspectionActivityReport() {
                   <Chip className="bg-emerald-100 text-emerald-700">{row.acceptedCount} → RRTL</Chip>
                   <Chip className="bg-orange-100 text-orange-700">{row.vendorReturnedCount} vendor return</Chip>
                   {row.certifiedCount > 0 && <Chip className="bg-violet-100 text-violet-700">{row.certifiedCount} certified</Chip>}
+                  {row.awaitingTransferCount > 0 && <Chip className="bg-sky-100 text-sky-700">{row.awaitingTransferCount} awaiting transfer</Chip>}
                   <Chip className={row.done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}>{row.done ? 'Done ✓' : `${row.pending} pending`}</Chip>
                   <a href="/inspection" className="ml-auto inline-flex items-center gap-1 text-brand-700 hover:underline font-medium">Open request <ChevronRight size={12} /></a>
                 </div>

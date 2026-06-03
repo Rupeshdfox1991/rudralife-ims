@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { Lot } from '../models/Lot.js'
 import { Bead } from '../models/Bead.js'
 import { Location } from '../models/Location.js'
+import { InspectionRequest } from '../models/InspectionRequest.js'
 import { LabBatch } from '../models/LabBatch.js'
 import { PurchaseBatch } from '../models/PurchaseBatch.js'
 import { Movement } from '../models/Movement.js'
@@ -131,6 +132,18 @@ export async function lotsRoutes(app: FastifyInstance) {
     // Sequencing rule: unassigned stock must be assigned to a store before it can go to RRTL.
     if (dest.type === 'lab' && !lot.locationId) {
       return reply.code(409).send({ error: 'Assign this lot to Store T or Store S before sending it to RRTL.' })
+    }
+    // Inspection lock: a lot tied to an open InspectionRequest can only go TO
+    // the inspection bay (continuing or resuming the inspection). Direct
+    // transfers to any other destination — even RRTL — must flow through the
+    // inspection session route so the accept/reject lifecycle stays the single
+    // source of truth and the lot can't get orphaned from its request.
+    if (lot.inspectionRequestId && dest.type !== 'inspection') {
+      const ir = await InspectionRequest.findById(lot.inspectionRequestId, { code: 1 }).lean()
+      const code = ir?.code ?? lot.inspectionRequestId
+      return reply.code(409).send({
+        error: `This lot is tied to inspection request ${code}. Finish or cancel the inspection from the Visual Inspection page before transferring it elsewhere.`,
+      })
     }
 
     const isPartial = typeof quantity === 'number' && quantity > 0 && quantity < lot.quantity
