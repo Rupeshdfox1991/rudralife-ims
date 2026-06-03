@@ -195,11 +195,19 @@ export async function salesRoutes(app: FastifyInstance) {
     const input = parsed.data
     const actorId = req.user!._id
 
-    // Closed-exhibition lock — same friendly copy the client used to send.
+    // Exhibition lifecycle lock — POS is open only while the exhibition is
+    // active. Planned (not yet started) and closed (wound down) both block
+    // billing, with status-specific copy so the operator knows what the
+    // super admin needs to do.
     if (input.exhibitionId) {
       const ex = await Exhibition.findById(input.exhibitionId)
-      if (ex?.status === 'closed') {
-        return reply.code(409).send({ error: `${ex.name} is closed — ask the super admin to re-open it before billing.` })
+      if (ex && ex.status !== 'active') {
+        const msg = ex.status === 'planned'
+          ? `${ex.name} is still planned — ask the super admin to activate it before billing.`
+          : ex.status === 'closed'
+            ? `${ex.name} is closed — ask the super admin to re-open it before billing.`
+            : `${ex.name} is ${ex.status} — billing is locked.`
+        return reply.code(409).send({ error: msg })
       }
     }
 
@@ -557,13 +565,17 @@ export async function salesRoutes(app: FastifyInstance) {
     if (!sale) return reply.code(404).send({ error: 'Sale not found.' })
     if (sale.kind === 'credit_note') return reply.code(400).send({ error: 'Credit notes are immutable.' })
 
-    // Closed-exhibition lock — bill edits are forbidden while the parent
-    // exhibition is closed. Super admin must explicitly Re-open first.
+    // Exhibition lifecycle lock — bill edits require an active exhibition.
     let exhibition: { name: string; recommenderUserIds: string[] } | null = null
     if (sale.exhibitionId) {
       const ex = await Exhibition.findById(sale.exhibitionId)
-      if (ex?.status === 'closed') {
-        return reply.code(409).send({ error: `${ex.name} is closed — ask the super admin to re-open it before editing.` })
+      if (ex && ex.status !== 'active') {
+        const msg = ex.status === 'planned'
+          ? `${ex.name} is still planned — ask the super admin to activate it before editing bills.`
+          : ex.status === 'closed'
+            ? `${ex.name} is closed — ask the super admin to re-open it before editing.`
+            : `${ex.name} is ${ex.status} — bill edits are locked.`
+        return reply.code(409).send({ error: msg })
       }
       if (ex) exhibition = { name: ex.name, recommenderUserIds: ex.recommenderUserIds ?? [] }
     }
@@ -629,11 +641,16 @@ export async function salesRoutes(app: FastifyInstance) {
     if (!orig) return reply.code(404).send({ error: 'Original bill not found.' })
     if (orig.kind === 'credit_note') return reply.code(400).send({ error: 'Cannot return a credit note.' })
 
-    // Closed-exhibition lock — same as create/edit.
+    // Exhibition lifecycle lock — returns require an active exhibition.
     if (orig.exhibitionId) {
       const ex = await Exhibition.findById(orig.exhibitionId)
-      if (ex?.status === 'closed') {
-        return reply.code(409).send({ error: `${ex.name} is closed — ask super admin to re-open before processing returns.` })
+      if (ex && ex.status !== 'active') {
+        const msg = ex.status === 'planned'
+          ? `${ex.name} is still planned — ask the super admin to activate it before processing returns.`
+          : ex.status === 'closed'
+            ? `${ex.name} is closed — ask super admin to re-open before processing returns.`
+            : `${ex.name} is ${ex.status} — returns are locked.`
+        return reply.code(409).send({ error: msg })
       }
     }
 

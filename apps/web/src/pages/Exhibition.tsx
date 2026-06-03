@@ -186,13 +186,20 @@ export function ExhibitionProducts({ ex }: { ex: ExhibitionType }) {
   const filteredProducts = products.filter((c) => comboMatches(db, c, q))
   const filteredBeads = beads.filter((b) => beadMatches(db, b, q))
 
-  const locked = ex.status === 'closed'
+  // Create / break / convert are locked whenever the exhibition isn't active.
+  // Planned exhibitions have no stock to work on; closed ones are wound down.
+  const locked = ex.status !== 'active'
+  const lockedMsg = ex.status === 'planned'
+    ? <><strong>planned</strong>. Stock cannot be acted on until the super admin activates it.</>
+    : ex.status === 'closed'
+      ? <><strong>closed</strong>. Create / break / convert are locked. Super admin must re-open to act on stock.</>
+      : <><strong>{ex.status}</strong>. Stock actions are locked.</>
 
   return (
     <div>
       {locked && (
         <div className="rounded-xl bg-ink-100 border border-ink-200 text-ink-700 text-sm px-3 py-2 mb-3 flex items-center gap-2">
-          <Lock size={14} /> {ex.name} is <strong>closed</strong>. Create / break / convert are locked. Super admin must re-open to act on stock.
+          <Lock size={14} /> {ex.name} is {lockedMsg}
         </div>
       )}
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -240,7 +247,7 @@ export function ExhibitionProducts({ ex }: { ex: ExhibitionType }) {
               <Card key={c.id} className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <code className="text-sm font-semibold text-brand-700">{c.barcode ?? c.code}</code>
-                  <button onClick={() => setBreakCombo(c)} disabled={locked} className="chip border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title={locked ? 'Locked — exhibition is closed' : 'Break product'}>
+                  <button onClick={() => setBreakCombo(c)} disabled={locked} className="chip border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title={locked ? `Locked — exhibition is ${ex.status}` : 'Break product'}>
                     <Unlink size={12} /> Break
                   </button>
                 </div>
@@ -274,7 +281,7 @@ export function ExhibitionProducts({ ex }: { ex: ExhibitionType }) {
                     <span className="text-ink-500">{b.mukhi}M · {b.sizeTier}</span>
                     <span className="ml-auto tabular-nums font-medium">{inr(b.price ?? 0)}</span>
                     {canConvert && (
-                      <button onClick={() => setConvertBead(b)} disabled={locked} className="chip border border-brand-200 text-brand-700 hover:bg-brand-50 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title={locked ? 'Locked — exhibition is closed' : 'Convert grade (same barcode)'}>
+                      <button onClick={() => setConvertBead(b)} disabled={locked} className="chip border border-brand-200 text-brand-700 hover:bg-brand-50 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title={locked ? `Locked — exhibition is ${ex.status}` : 'Convert grade (same barcode)'}>
                         <Replace size={12} /> Convert
                       </button>
                     )}
@@ -469,13 +476,20 @@ export function ExhibitionPOS({ ex }: { ex: ExhibitionType }) {
   const db = useDb()
   const [tab, setTab] = useState<'new' | 'bills'>('new')
   const billsCount = db.sales.filter((s) => s.exhibitionId === ex.id).length
-  const locked = ex.status === 'closed'
+  // Billing is open ONLY when the exhibition is active. Planned exhibitions
+  // have no on-site stock; closed ones are wound down.
+  const locked = ex.status !== 'active'
+  const lockedMsg = ex.status === 'planned'
+    ? <><strong>planned</strong>. Bill creation and edits are locked until the super admin activates it.</>
+    : ex.status === 'closed'
+      ? <><strong>closed</strong>. Bill creation and edits are locked. Ask the super admin to re-open if pending billing remains.</>
+      : <><strong>{ex.status}</strong>. Billing is locked.</>
 
   return (
     <div>
       {locked && (
         <div className="rounded-xl bg-ink-100 border border-ink-200 text-ink-700 text-sm px-3 py-2 mb-3 flex items-center gap-2">
-          <Lock size={14} /> {ex.name} is <strong>closed</strong>. Bill creation and edits are locked. Ask the super admin to re-open if pending billing remains.
+          <Lock size={14} /> {ex.name} is {lockedMsg}
         </div>
       )}
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">

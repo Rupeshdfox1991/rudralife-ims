@@ -100,17 +100,33 @@ export default function Exhibitions() {
                     <Mini label="Broken beads" value={broken} warn={broken > 0} />
                   </div>
                 </button>
-                {canOperateThis && (
-                  <button
-                    onClick={() => openHere('pos')}
-                    disabled={ex.status === 'closed'}
-                    className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-2 px-3 transition disabled:bg-ink-200 disabled:text-ink-500 disabled:cursor-not-allowed"
-                    title={ex.status === 'closed' ? 'Locked — ask super admin to re-open' : `Bill at ${ex.name}`}
-                  >
-                    <Receipt size={15} />
-                    {ex.status === 'closed' ? 'POS locked (closed)' : `Open POS${billsCount > 0 ? ` · ${billsCount} bills` : ''}`}
-                  </button>
-                )}
+                {canOperateThis && (() => {
+                  // POS is open ONLY while the exhibition is active. Planned
+                  // exhibitions have no stock yet (Transfer Out is gated to
+                  // active too) and closed exhibitions are wound down. The
+                  // label tells the operator which state is blocking them
+                  // and which super admin action will unblock.
+                  const posLocked = ex.status !== 'active'
+                  const lockReason = ex.status === 'planned'
+                    ? 'POS locked (planned)'
+                    : ex.status === 'closed'
+                      ? 'POS locked (closed)'
+                      : `POS locked (${ex.status})`
+                  const lockHint = ex.status === 'planned'
+                    ? 'Locked — ask super admin to activate the exhibition first.'
+                    : 'Locked — ask super admin to re-open.'
+                  return (
+                    <button
+                      onClick={() => openHere('pos')}
+                      disabled={posLocked}
+                      className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-2 px-3 transition disabled:bg-ink-200 disabled:text-ink-500 disabled:cursor-not-allowed"
+                      title={posLocked ? lockHint : `Bill at ${ex.name}`}
+                    >
+                      <Receipt size={15} />
+                      {posLocked ? lockReason : `Open POS${billsCount > 0 ? ` · ${billsCount} bills` : ''}`}
+                    </button>
+                  )
+                })()}
               </div>
             )
           })}
@@ -173,6 +189,18 @@ export function ExhibitionDetailPage() {
   const isRostered = userExhibitions(db, user!.id).some((e) => e.id === exId)
   const canOperate = (can('exhibition.operate') && isRostered) || can('exhibition.manage')
   const isClosed = ex.status === 'closed'
+  // POS / billing is open ONLY while the exhibition is active. Planned and
+  // closed both block billing, but with different messaging so the operator
+  // knows which super-admin action will unblock them.
+  const posLocked = ex.status !== 'active'
+  const posLockedLabel = ex.status === 'planned'
+    ? 'POS locked — exhibition is planned'
+    : ex.status === 'closed'
+      ? 'POS locked — exhibition is closed'
+      : `POS locked — exhibition is ${ex.status}`
+  const posLockedHint = ex.status === 'planned'
+    ? 'Ask super admin to activate before billing.'
+    : 'Ask super admin to re-open before billing.'
 
   const [editOpen, setEditOpen] = useState(false)
   const tryClose = async () => {
@@ -253,19 +281,19 @@ export function ExhibitionDetailPage() {
       {tab !== 'pos' && canOperate && (
         <button
           onClick={() => setTab('pos')}
-          disabled={isClosed}
+          disabled={posLocked}
           className="w-full flex items-center justify-between gap-3 mb-4 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 text-white px-5 py-4 hover:from-brand-700 hover:to-brand-800 transition disabled:from-ink-300 disabled:to-ink-400 disabled:cursor-not-allowed text-left shadow-lift"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="grid place-items-center bg-white/20 rounded-xl h-11 w-11 shrink-0"><Receipt size={22} /></div>
             <div className="min-w-0">
-              <div className="font-semibold text-base leading-tight">{isClosed ? 'POS locked — exhibition is closed' : 'Open Point of Sale'}</div>
+              <div className="font-semibold text-base leading-tight">{posLocked ? posLockedLabel : 'Open Point of Sale'}</div>
               <div className="text-xs text-white/80 mt-0.5">
-                {isClosed ? 'Ask super admin to re-open before billing.' : `Bill customers at ${ex.name} · ${sales.length} bill${sales.length === 1 ? '' : 's'} · ${inr(netRevenue(sales))} revenue`}
+                {posLocked ? posLockedHint : `Bill customers at ${ex.name} · ${sales.length} bill${sales.length === 1 ? '' : 's'} · ${inr(netRevenue(sales))} revenue`}
               </div>
             </div>
           </div>
-          {!isClosed && <ChevronRight size={20} className="shrink-0" />}
+          {!posLocked && <ChevronRight size={20} className="shrink-0" />}
         </button>
       )}
 
