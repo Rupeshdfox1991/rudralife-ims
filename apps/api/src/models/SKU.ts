@@ -22,6 +22,9 @@ const SKUSchema = new Schema(
     description: { type: String, trim: true },
     category: { type: String, enum: CATEGORIES, required: true, index: true },
     mukhi: { type: Number, min: 1 },
+    // For named varieties (Ganesh, Gaurishankar, Trijuti, Sawar) — alternative
+    // to mukhi as the single-bead identity.
+    varietyName: { type: String, trim: true },
     sizeTier: { type: String, trim: true },
     basePrice: { type: Number, required: true, min: 0 },
     individuallyPriced: { type: Boolean, default: false },
@@ -40,10 +43,12 @@ const SKUSchema = new Schema(
 SKUSchema.virtual('id').get(function (this: { _id: string }) { return this._id })
 
 // Composite uniqueness for single-bead SKUs so a 5M-Regular row can't be
-// duplicated. Bandh / combination rows don't carry mukhi+sizeTier so they're
-// not affected by this index (partial filter).
+// duplicated. Named varieties (Ganesh, Gaurishankar) carry no mukhi+sizeTier
+// but DO carry varietyName — so adding varietyName to the index lets multiple
+// named varieties coexist without colliding on (null, null). Bandh / combination
+// rows are excluded entirely by the partial filter.
 SKUSchema.index(
-  { mukhi: 1, sizeTier: 1 },
+  { mukhi: 1, sizeTier: 1, varietyName: 1 },
   { unique: true, partialFilterExpression: { category: 'single' } },
 )
 

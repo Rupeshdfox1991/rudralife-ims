@@ -138,7 +138,10 @@ export interface Lot {
   lotCode: string // LOT-2026-0001
   batchId: ID
   vendorId: ID
-  mukhi: Mukhi
+  /** A lot is identified by EITHER a Mukhi count OR a named variety
+   *  (Ganesh, Gaurishankar, Trijuti, Sawar). Exactly one is set. */
+  mukhi?: Mukhi
+  varietyName?: string
   quantity: number // remaining quantity in this lot
   initialQuantity: number
   purchasePrice: number // total INR purchase price paid for this lot
@@ -279,7 +282,12 @@ export interface Bead {
   lotId: ID
   batchId: ID
   vendorId: ID
-  mukhi: Mukhi
+  /** A bead is identified by EITHER a Mukhi count OR a named variety
+   *  (Ganesh, Gaurishankar, Trijuti, Sawar). Exactly one is set. Most
+   *  display surfaces should call `beadName(bead)` from selectors to get
+   *  a single human-readable identifier rather than reading these directly. */
+  mukhi?: Mukhi
+  varietyName?: string
   sizeTier: SizeTier
   state: BeadState
   locationId: ID
@@ -315,6 +323,9 @@ export interface SKU {
   description?: string
   category: ProductCategory
   mukhi?: Mukhi
+  /** For named varieties (Ganesh, Gaurishankar, Trijuti, Sawar) — alternative
+   *  to mukhi as the single-bead identity in the catalog. */
+  varietyName?: string
   sizeTier?: SizeTier
   basePrice: number
   /** When true, each bead is priced individually (by the super admin, e.g. by diameter) rather than a fixed master price. */

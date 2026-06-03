@@ -25,7 +25,10 @@ const BeadSchema = new Schema(
     batchId: { type: String, required: true, ref: 'PurchaseBatch' },
     vendorId: { type: String, required: true, ref: 'Vendor' },
 
-    mukhi: { type: Number, required: true, min: 1, index: true },
+    // A bead is identified by EITHER a Mukhi count OR a named variety
+    // (Ganesh, Gaurishankar, Trijuti, Sawar). Exactly one is set per bead.
+    mukhi: { type: Number, min: 1, index: true },
+    varietyName: { type: String, trim: true, index: true },
     sizeTier: { type: String, required: true, trim: true, index: true },
     state: { type: String, enum: BEAD_STATES, required: true, default: 'certified', index: true },
     locationId: { type: String, required: true, ref: 'Location', index: true },

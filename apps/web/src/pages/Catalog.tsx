@@ -100,7 +100,7 @@ export default function Catalog() {
                   </div>
                 </div>
                 <div className="font-semibold text-ink-900 mt-1.5">{s.title}</div>
-                <div className="text-xs text-ink-400 mt-0.5">{s.mukhi ? `${s.mukhi} Mukhi` : 'Any'}{s.sizeTier ? ` · ${s.sizeTier}` : ''}{s.active ? '' : ' · inactive'}</div>
+                <div className="text-xs text-ink-400 mt-0.5">{s.mukhi ? `${s.mukhi} Mukhi` : s.varietyName ? s.varietyName : 'Any'}{s.sizeTier && s.sizeTier !== 'Twin' ? ` · ${s.sizeTier}` : ''}{s.active ? '' : ' · inactive'}</div>
                 <div className="flex items-center justify-between mt-3">
                   <div className="text-lg font-bold tabular-nums">{inr(s.basePrice)}</div>
                   <Chip className="bg-emerald-100 text-emerald-700">{live} in stock</Chip>

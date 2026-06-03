@@ -68,6 +68,21 @@ export function vendorLabelOf(vendor: Vendor | undefined, canSeeName: boolean): 
 export function locationName(db: Database, id?: ID): string {
   return db.locations.find((l) => l.id === id)?.name ?? '—'
 }
+
+/**
+ * The single human-readable identifier for any Rudraksha bead. Returns either
+ * `"5 Mukhi"` for numeric varieties or the bare variety name (`"Ganesh"`,
+ * `"Gaurishankar"`, `"Trijuti"`, `"Sawar"`) for named varieties. Use everywhere
+ * a bead's "type" is displayed instead of reading `.mukhi` directly — keeps
+ * named-variety beads from rendering as "undefined Mukhi" in chips and charts.
+ *
+ * Works on Beads, Lots, and SKUs (anything with `mukhi` + `varietyName`).
+ */
+export function beadName(item: { mukhi?: number; varietyName?: string }): string {
+  if (item.varietyName) return item.varietyName
+  if (item.mukhi != null) return `${item.mukhi} Mukhi`
+  return '—'
+}
 export function customerName(db: Database, id?: ID): string {
   return db.customers.find((c) => c.id === id)?.name ?? '—'
 }

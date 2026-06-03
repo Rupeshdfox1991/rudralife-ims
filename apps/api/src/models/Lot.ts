@@ -27,7 +27,9 @@ const LotSchema = new Schema(
     batchId: { type: String, required: true, ref: 'PurchaseBatch', index: true },
     vendorId: { type: String, required: true, ref: 'Vendor', index: true },
 
-    mukhi: { type: Number, required: true, min: 1, index: true },
+    // Mukhi count OR named variety — see Bead.ts for the rationale.
+    mukhi: { type: Number, min: 1, index: true },
+    varietyName: { type: String, trim: true, index: true },
     /** Remaining count — decremented as beads are certified or split out. */
     quantity: { type: Number, required: true, min: 0 },
     /** What the batch carried at inward — never decremented. Used for lineage math. */
