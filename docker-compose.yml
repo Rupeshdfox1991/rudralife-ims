@@ -1,0 +1,79 @@
+# ============================================================================
+# Rudralife full-stack — local dev + VPS deployment in a single compose file.
+#
+# Services:
+#   nginx   — TLS termination + reverse proxy. Routes /api → api, / → web.
+#   web     — Vite build served as static files (production) or dev server.
+#   api     — Fastify + Mongoose backend on port 4000 (internal).
+#   mongo   — MongoDB 7 with a named volume.
+#   redis   — Stub for BullMQ jobs (Phase 4 — Day-45 cron, digest sender).
+#
+# Usage:
+#   Dev:   docker compose up --build
+#   Prod:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# ============================================================================
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    # Not exposed publicly; only api inside the compose network talks to it.
+    expose:
+      - "27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    expose:
+      - "6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/rudralife
+      HOST: 0.0.0.0
+      PORT: "4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    expose:
+      - "4000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+      - web
+
+volumes:
+  mongo-data:

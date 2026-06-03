@@ -1,0 +1,19 @@
+{
+  "name": "rudralife",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Rudralife — Rudraksha lifecycle workspace: web app + API + shared types.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "cd apps/web && ../../node_modules/.bin/vite",
+    "dev:web": "npm --workspace @rudralife/web run dev",
+    "dev:api": "npm --workspace @rudralife/api run dev",
+    "build:web": "npm --workspace @rudralife/web run build",
+    "build:api": "npm --workspace @rudralife/api run build",
+    "seed:founder": "npm --workspace @rudralife/api run seed:founder",
+    "typecheck": "npm --workspace @rudralife/web run typecheck && npm --workspace @rudralife/api run typecheck"
+  }
+}

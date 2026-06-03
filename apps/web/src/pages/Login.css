@@ -1,0 +1,189 @@
+/* ============================================================================
+ * Login page styles — verbatim port of the Rudralife sign-in design at
+ * https://dfoxmediadigital.com/demo/rudralife-beed-section/style/style.css
+ *
+ * Scoped under .rl-login so it cannot bleed into the rest of the app
+ * (which is otherwise Tailwind-driven). Class names below mirror the
+ * source exactly so future edits trace 1:1 back to the design source.
+ * ========================================================================== */
+
+.rl-login { color: #170b06; font-family: "Inter", Arial, Helvetica, sans-serif; }
+
+.rl-login .signin-section {
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background: #fff8ec url("/beed-section-bg.png") left center / cover no-repeat;
+}
+.rl-login .signin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr);
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.rl-login .hero-copy {
+  display: flex;
+  align-items: flex-end;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0 24px 9.1vh 5.95vw;
+}
+.rl-login .hero-copy h1 {
+  margin: 0;
+  color: #471401;
+  font-family: "PT Serif", Georgia, "Times New Roman", serif;
+  font-size: clamp(34px, 2.6vw, 40px);
+  font-weight: 700;
+  line-height: 1.32;
+}
+.rl-login .hero-copy span { color: #D05700; }
+
+.rl-login .form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 100vh;
+  padding: 50px 0;
+}
+.rl-login .signin-card {
+  width: min(100% - 48px, 516px);
+  margin-left: clamp(40px, 8.25vw, 119px);
+  padding: 50px 36px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  box-shadow: 0 12px 34px rgba(42, 24, 12, 0.18);
+}
+
+.rl-login .brand { margin-bottom: 34px; text-align: center; }
+.rl-login .brand-logo { display: block; width: 208px; max-width: 68%; height: auto; margin: 0 auto 30px; }
+.rl-login .brand-divider { display: block; width: 190px; max-width: 48%; height: auto; margin: 26px auto; }
+
+.rl-login .signin-copy { margin-bottom: 31px; text-align: center; }
+.rl-login .signin-copy h2 {
+  margin: 0 0 14px;
+  color: #000;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.rl-login .signin-copy p { margin: 0; font-size: 14px; line-height: 1.35; }
+
+.rl-login form { max-width: 442px; margin: 0 auto; }
+.rl-login .form-group { margin-bottom: 22px; }
+.rl-login .form-label {
+  display: block;
+  margin-bottom: 11px;
+  color: #353535;
+  font-size: 13px;
+}
+.rl-login .form-control {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 10px 19px;
+  border: 1px solid #dedede;
+  border-radius: 7px;
+  color: #616161;
+  font-size: 13px;
+  background: #fff;
+  outline: none;
+}
+.rl-login .form-control:focus {
+  border-color: #f26500;
+  box-shadow: 0 0 0 0.18rem rgba(242, 101, 0, 0.16);
+}
+.rl-login .form-control::placeholder { color: #6f6f6f; }
+
+.rl-login .signin-btn {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 31px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #F26500 0%, #D05700 50%, #F26500 100%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rl-login .signin-btn:hover,
+.rl-login .signin-btn:focus { color: #fff; filter: brightness(0.97); }
+.rl-login .signin-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.rl-login .signin-error {
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px solid #f5c6cb;
+  background: #fdecea;
+  border-radius: 7px;
+  color: #b02a1f;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1199.98px) {
+  .rl-login .signin-layout { grid-template-columns: minmax(0, 0.9fr) minmax(400px, 1fr); }
+  .rl-login .signin-card { margin-left: 40px; }
+}
+@media (max-width: 991.98px) {
+  .rl-login .signin-section {
+    min-height: 100vh;
+    min-height: 100svh;
+    background: linear-gradient(90deg, #F4C6A0 0%, #FCF2E1 100%);
+  }
+  .rl-login .signin-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+    min-height: auto;
+    padding: 50px 0;
+  }
+  .rl-login .hero-copy {
+    align-items: center;
+    justify-content: center;
+    min-height: auto;
+    padding: 0 24px 18px;
+    text-align: center;
+  }
+  .rl-login .hero-copy h1 { width: 100%; font-size: clamp(30px, 5vw, 38px); text-align: center; }
+  .rl-login .form-panel { justify-content: center; min-height: auto; padding: 18px 20px 0; }
+  .rl-login .signin-card { width: min(100%, 516px); min-height: auto; margin: 0; padding: 40px 28px; }
+}
+@media (max-width: 575.98px) {
+  .rl-login .hero-copy { min-height: auto; padding: 0 20px 14px; }
+  .rl-login .hero-copy h1 { font-size: clamp(28px, 8.5vw, 32px); line-height: 1.28; }
+  .rl-login .form-panel { padding: 18px 16px 0; }
+  .rl-login .signin-card { width: 100%; padding: 36px 20px; border-radius: 9px; }
+  .rl-login .brand { margin-bottom: 28px; }
+  .rl-login .brand-logo { width: 185px; margin-bottom: 24px; }
+  .rl-login .brand-divider { width: 170px; max-width: 58%; }
+  .rl-login .signin-copy { margin-bottom: 26px; }
+  .rl-login .signin-copy h2 { font-size: 21px; }
+  .rl-login .signin-copy p { font-size: 13.5px; }
+  .rl-login .form-group { margin-bottom: 18px; }
+  .rl-login .form-label { margin-bottom: 9px; }
+  .rl-login .form-control,
+  .rl-login .signin-btn { height: 44px; }
+  .rl-login .signin-btn { margin-top: 26px; }
+}
+@media (max-width: 374.98px) {
+  .rl-login .hero-copy { min-height: auto; padding-inline: 16px; }
+  .rl-login .hero-copy h1 { font-size: 26px; }
+  .rl-login .form-panel { padding-inline: 12px; }
+  .rl-login .signin-card { padding: 32px 16px; }
+  .rl-login .brand-logo { width: 170px; }
+  .rl-login .brand-divider { width: 150px; }
+}
+@media (max-height: 700px) and (min-width: 992px) {
+  .rl-login .signin-card { padding-top: 50px; padding-bottom: 50px; }
+  .rl-login .brand { margin-bottom: 20px; }
+  .rl-login .brand-logo { margin-bottom: 18px; }
+  .rl-login .signin-copy { margin-bottom: 18px; }
+  .rl-login .form-group { margin-bottom: 14px; }
+}
