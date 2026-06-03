@@ -117,7 +117,11 @@ export function TransferOut({ fromLocationId, title, subtitle }: { fromLocationI
   // into the vault without supervision). Sent items auto-accept on the API
   // (no recommender code — the founder controls both ends).
   const vaultDests = can('costs.view') ? db.locations.filter((l) => l.type === 'founder_store' && l.id !== sourceId && l.active) : []
-  const exDests = db.exhibitions.filter((e) => e.status !== 'closed')
+  // Only ACTIVE exhibitions can receive a dispatch. Planned exhibitions are
+  // hidden until the super admin activates them (prevents accidental dispatch
+  // before the event has actually started). Closed exhibitions stay hidden
+  // permanently — once wound down, stock recovery happens via Transfer In.
+  const exDests = db.exhibitions.filter((e) => e.status === 'active')
 
   const [destKey, setDestKey] = useState('') // 'loc:<id>' | 'exh:<id>'
   const [sel, setSel] = useState<{ kind: 'bead' | 'combination'; id: ID }[]>([])

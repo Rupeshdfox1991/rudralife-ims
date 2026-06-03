@@ -183,6 +183,25 @@ export function ExhibitionDetailPage() {
     const r = await repo.reopenExhibition(exId, user!.id)
     if (!r.ok) alert(r.error)
   }
+  // Manual status transitions between planned ↔ active. Closing is its own gated
+  // action with reconciliation checks; this pair handles the "go live" + "step
+  // back" flow that was previously missing — a new exhibition was stuck at
+  // 'planned' forever with no UI to mark it open for business.
+  const tryActivate = async () => {
+    try {
+      await repo.updateExhibition(exId, { status: 'active' }, user!.id)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not activate.')
+    }
+  }
+  const tryMoveToPlanned = async () => {
+    if (!confirm(`Move “${ex.name}” back to PLANNED? Stock transfers will be blocked until it's activated again.`)) return
+    try {
+      await repo.updateExhibition(exId, { status: 'planned' }, user!.id)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not move to planned.')
+    }
+  }
   const tryDelete = async () => {
     if (!confirm(`Delete “${ex.name}”? This cannot be undone.`)) return
     const r = await repo.deleteExhibition(exId, user!.id)
@@ -204,6 +223,8 @@ export function ExhibitionDetailPage() {
               <>
                 {can('exhibition.manage') && <button className="btn-ghost" onClick={() => setEditOpen(true)}><Pencil size={15} /> Edit</button>}
                 {can('exhibition.manage') && <button className="btn-ghost text-red-600" onClick={tryDelete}><Trash2 size={15} /> Delete</button>}
+                {can('reconciliation.manage') && ex.status === 'planned' && <button className="btn-primary" onClick={tryActivate} title="Mark this exhibition as live — required before stock can be dispatched to it."><CheckCircle2 size={15} /> Activate</button>}
+                {can('reconciliation.manage') && ex.status === 'active' && <button className="btn-ghost" onClick={tryMoveToPlanned} title="Move back to planned (e.g. event postponed). Blocks new dispatches until re-activated."><ArrowLeft size={15} /> Move to planned</button>}
                 {can('reconciliation.manage') && !isClosed && <button className="btn-primary" onClick={tryClose}><Lock size={15} /> Close exhibition</button>}
                 {can('reconciliation.manage') && isClosed && <button className="btn-primary" onClick={tryReopen}><CheckCircle2 size={15} /> Re-open exhibition</button>}
               </>

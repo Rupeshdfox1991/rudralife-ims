@@ -102,6 +102,16 @@ export async function dispatchesRoutes(app: FastifyInstance) {
       })
     }
 
+    // Exhibition-active gate — server-side defence to mirror the client-side
+    // filter. Planned exhibitions don't receive stock; closed exhibitions are
+    // wound down. Only 'active' exhibitions can be a dispatch destination.
+    if (input.toExhibitionId) {
+      const dest = await Exhibition.findById(input.toExhibitionId)
+      if (!dest) return reply.code(404).send({ error: 'Destination exhibition not found.' })
+      if (dest.status === 'planned') return reply.code(409).send({ error: `${dest.name} is still planned — super admin must activate it before stock can be dispatched.` })
+      if (dest.status === 'closed') return reply.code(409).send({ error: `${dest.name} is closed — stock can no longer be dispatched there.` })
+    }
+
     const code = await nextDispatchCode()
     const dsp = await Dispatch.create({
       code,
