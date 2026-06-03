@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type ReactNode } from 'react'
-import { Sparkles, TrendingUp, Boxes, Users as UsersIcon, FlaskConical, ScanLine, Receipt, MapPin, Unlink, Target, AlertTriangle, ClipboardList, BadgeCheck, ClipboardCheck, Send } from 'lucide-react'
+import { Sparkles, TrendingUp, Boxes, Users as UsersIcon, FlaskConical, ScanLine, Receipt, MapPin, Unlink, Target, AlertTriangle, ClipboardList, BadgeCheck, ClipboardCheck, Send, Globe } from 'lucide-react'
 import type { Permission } from '@rudralife/shared/rbac'
 
 const InventoryReport = lazy(() => import('./InventoryReport'))
@@ -16,6 +16,7 @@ const TestingReport = lazy(() => import('./TestingReport'))
 const RecommendersReport = lazy(() => import('./RecommendersReport'))
 const InspectionActivityReport = lazy(() => import('./InspectionActivityReport'))
 const AwayFromMumbaiReport = lazy(() => import('./AwayFromMumbaiReport'))
+const GeoReport = lazy(() => import('./GeoReport'))
 
 export type ReportCategoryId = 'sales' | 'stock' | 'customers' | 'ops' | 'intelligence'
 
@@ -158,6 +159,15 @@ export const REPORTS: ReportDef[] = [
     category: 'customers',
     Component: AffinityReport,
     keywords: ['marketing', 'segment', 'campaign', 'mukhi'],
+  },
+  {
+    id: 'geo',
+    title: 'Geo marketing list',
+    blurb: 'Customers grouped by Country or City — download a CSV per bucket for targeted campaigns.',
+    icon: <Globe size={ICON_SZ} />,
+    category: 'customers',
+    Component: GeoReport,
+    keywords: ['country', 'city', 'location', 'marketing', 'campaign', 'csv', 'export', 'download', 'segment'],
   },
 
   // ─── Operations & Risk ──────────────────────────────────────────────────────

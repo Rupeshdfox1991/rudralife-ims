@@ -976,6 +976,98 @@ export function customerMukhiAffinity(db: Database): CustomerMukhiAffinity {
   return { byMukhi, byRange, mukhisByCustomer }
 }
 
+// ============================================================================
+// Geo segmentation — group every customer by Country and by City for the
+// marketing-list export in the Reports hub. Country falls back to the country
+// resolved from the phone number's dial code (helpful for legacy records that
+// pre-date the address country field), then to "Unknown". City falls back to
+// the legacy customer.city scalar, then to "Unknown". Lifetime spend is net of
+// credit notes — matches the rule used everywhere else (see netRevenue).
+// ============================================================================
+
+export interface CustomerGeoRow {
+  customerId: ID
+  name: string
+  phone: string
+  email?: string
+  country: string
+  city: string
+  lifetimeSpend: number
+  invoiceCount: number
+  lastPurchaseAt?: ISODate
+}
+
+export interface CustomerGeoSegments {
+  byCountry: { country: string; rows: CustomerGeoRow[] }[]
+  /** City buckets carry their resolved country so the panel can show
+   *  "Mumbai, India" and the city CSV can include the parent country. */
+  byCity: { city: string; country: string; rows: CustomerGeoRow[] }[]
+  /** Distinct country list — drives the optional country filter when the
+   *  panel is in city mode. Sorted alphabetically. */
+  countries: string[]
+}
+
+export function customerGeoSegments(
+  db: Database,
+  resolveCountry: (phone: string) => string,
+): CustomerGeoSegments {
+  // Pre-aggregate per customer in a single pass over sales so we don't do an
+  // O(customers × sales) walk inside the country / city group loops.
+  const spend = new Map<ID, number>()
+  const invoices = new Map<ID, number>()
+  const lastAt = new Map<ID, ISODate>()
+  db.sales.filter((s) => s.status !== 'void').forEach((s) => {
+    const delta = s.kind === 'credit_note' ? -s.grandTotal : s.grandTotal
+    spend.set(s.customerId, (spend.get(s.customerId) ?? 0) + delta)
+    if (s.kind !== 'credit_note') invoices.set(s.customerId, (invoices.get(s.customerId) ?? 0) + 1)
+    const at = s.finalizedAt ?? s.createdAt
+    const prev = lastAt.get(s.customerId)
+    if (!prev || at > prev) lastAt.set(s.customerId, at)
+  })
+
+  const rows: CustomerGeoRow[] = db.customers.map((c) => {
+    const country = (c.billingAddress?.country?.trim() || resolveCountry(c.phone) || 'Unknown')
+    const city = (c.billingAddress?.city?.trim() || c.city?.trim() || 'Unknown')
+    return {
+      customerId: c.id,
+      name: c.name,
+      phone: c.phone,
+      email: c.email,
+      country, city,
+      lifetimeSpend: Math.max(0, spend.get(c.id) ?? 0),
+      invoiceCount: invoices.get(c.id) ?? 0,
+      lastPurchaseAt: lastAt.get(c.id),
+    }
+  })
+
+  const countryMap = new Map<string, CustomerGeoRow[]>()
+  rows.forEach((r) => {
+    const list = countryMap.get(r.country) ?? []
+    list.push(r); countryMap.set(r.country, list)
+  })
+
+  // City buckets are keyed `${city}::${country}` so two distinct "Springfield"
+  // cities in different countries stay separate; we surface country alongside
+  // city in the panel and the CSV so the marketer always sees which one.
+  const cityMap = new Map<string, { city: string; country: string; rows: CustomerGeoRow[] }>()
+  rows.forEach((r) => {
+    const key = `${r.city}::${r.country}`
+    const cur = cityMap.get(key) ?? { city: r.city, country: r.country, rows: [] }
+    cur.rows.push(r); cityMap.set(key, cur)
+  })
+
+  const sortRows = (a: CustomerGeoRow, b: CustomerGeoRow) => b.lifetimeSpend - a.lifetimeSpend
+  const byCountry = [...countryMap.entries()]
+    .map(([country, rs]) => ({ country, rows: rs.sort(sortRows) }))
+    .sort((a, b) => b.rows.length - a.rows.length)
+  const byCity = [...cityMap.values()]
+    .map((b) => ({ ...b, rows: b.rows.sort(sortRows) }))
+    .sort((a, b) => b.rows.length - a.rows.length)
+  const countries = [...new Set(rows.map((r) => r.country))].sort()
+
+  return { byCountry, byCity, countries }
+}
+
 // ---------------------------------------------------------------------------
 // Customer Ledger — one customer's complete history across every channel and
 // every recommender. Founders use this for puja-anniversary follow-ups + to

@@ -9,7 +9,9 @@ import { inr, compactInr, formatDate, formatDateTime } from '@/lib/format'
 import { BEAD_STATE_META } from '@/lib/stateMachine'
 import { beadMatches } from '@/lib/search'
 import type { Bead, BeadState, Database } from '@/lib/types'
-import { inventoryStats, salesStats, riskStats, customerStats, operationalStats, locationStock, userName, userHasRole, locationName, locationDisplayName, testingActivity, beadPassport, agedStockReport, ageAtSaleHistogram, soldBeadsReport, brokenProductsReport, customerMukhiAffinity, beadMovements, exhibitionLabel, recommendersWithFeedbackStats, feedbackStatsForUser, BEAD_MOVEMENT_META, AGE_BUCKETS_META, type BeadPassport, type AgeBucketKey, type BeadMovementStatus, type BeadMovementRow, type CustomerAffinityRow } from '@/lib/selectors'
+import { inventoryStats, salesStats, riskStats, customerStats, operationalStats, locationStock, userName, userHasRole, locationName, locationDisplayName, testingActivity, beadPassport, agedStockReport, ageAtSaleHistogram, soldBeadsReport, brokenProductsReport, customerMukhiAffinity, customerGeoSegments, beadMovements, exhibitionLabel, recommendersWithFeedbackStats, feedbackStatsForUser, BEAD_MOVEMENT_META, AGE_BUCKETS_META, type BeadPassport, type AgeBucketKey, type BeadMovementStatus, type BeadMovementRow, type CustomerAffinityRow, type CustomerGeoRow } from '@/lib/selectors'
+import { countryFromPhone } from '@/components/PhoneInput'
+import { Globe } from 'lucide-react'
 import { computeInsights, type Severity } from '@/lib/insights'
 
 const SEV: Record<Severity, string> = { info: 'bg-sky-100 text-sky-700', warn: 'bg-amber-100 text-amber-700', critical: 'bg-red-100 text-red-700' }
@@ -1185,6 +1187,156 @@ export function AffinityPanel({ db }: { db: Database }) {
                           <div className="sm:col-span-3 text-xs text-ink-500"><div>{r.phone}</div>{r.email && <div>{r.email}</div>}</div>
                           <div className="sm:col-span-2 flex flex-wrap gap-1">{r.mukhisOwned.map((m) => <Chip key={m} className={mukhi != null && mukhi === m ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-600'}>{m}M</Chip>)}</div>
                           <div className="sm:col-span-2 text-right text-xs tabular-nums"><div className="font-semibold text-ink-900">{inr(r.totalSpendOnBucket)}</div><div className="text-ink-500">{r.beadsOnBucket} bead{r.beadsOnBucket === 1 ? '' : 's'}</div></div>
+                          <div className="sm:col-span-2 text-right text-xs text-ink-500 tabular-nums">{r.lastPurchaseAt ? formatDate(r.lastPurchaseAt) : '—'}</div>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </Card>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ============================================================================
+// Geo Marketing list — group every customer by Country OR by City for targeted
+// outreach. Per bucket: count, lifetime spend, expandable row list with
+// contact details, and a one-click CSV download of just that bucket.
+// Country falls back to the country resolved from the phone dial code when a
+// customer hasn't filled their address country yet.
+// ============================================================================
+export function GeoPanel({ db }: { db: Database }) {
+  const [mode, setMode] = useState<'country' | 'city'>('country')
+  // In city mode, lets the marketer scope to one country (e.g. only Indian
+  // cities) so a 200-city list doesn't dominate the screen. Empty = all.
+  const [countryFilter, setCountryFilter] = useState<string>('')
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const segments = useMemo(() => customerGeoSegments(db, countryFromPhone), [db])
+
+  // Reset the bucket-expansion + countryFilter when the mode flips so the
+  // user doesn't get an orphan "city" expansion stuck open after switching.
+  const setModeAndReset = (next: 'country' | 'city') => {
+    setMode(next); setExpanded(null)
+    if (next === 'country') setCountryFilter('')
+  }
+
+  const exportBucket = (label: string, rows: CustomerGeoRow[]) => {
+    const header = ['Name', 'Phone', 'Email', 'City', 'Country', 'Lifetime spend (₹)', 'Invoices', 'Last purchase']
+    const csvRows: string[][] = [header]
+    rows.forEach((r) => csvRows.push([
+      r.name, r.phone, r.email ?? '',
+      r.city, r.country,
+      String(r.lifetimeSpend),
+      String(r.invoiceCount),
+      r.lastPurchaseAt ? formatDate(r.lastPurchaseAt) : '',
+    ]))
+    const csv = csvRows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `customers_${mode}_${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  // Full-list export — every customer in the current mode, flattened with
+  // country + city columns so the marketer can sort/pivot in their tool.
+  const exportAll = () => {
+    const rows = mode === 'country'
+      ? segments.byCountry.flatMap((b) => b.rows)
+      : segments.byCity.flatMap((b) => b.rows).filter((r) => !countryFilter || r.country === countryFilter)
+    if (!rows.length) return
+    exportBucket(countryFilter ? `all-${countryFilter}` : 'all', rows)
+  }
+
+  const buckets = mode === 'country'
+    ? segments.byCountry.map((b) => ({ key: `country-${b.country}`, label: b.country, sub: undefined as string | undefined, rows: b.rows }))
+    : segments.byCity
+        .filter((b) => !countryFilter || b.country === countryFilter)
+        .map((b) => ({ key: `city-${b.city}-${b.country}`, label: b.city, sub: b.country, rows: b.rows }))
+
+  const grandTotalCustomers = buckets.reduce((s, b) => s + b.rows.length, 0)
+  const grandTotalSpend = buckets.reduce((s, b) => s + b.rows.reduce((rs, r) => rs + r.lifetimeSpend, 0), 0)
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-3 flex items-center gap-3 flex-wrap">
+        <div className="inline-flex gap-1 bg-ink-100 rounded-xl p-1 text-sm">
+          <button onClick={() => setModeAndReset('country')} className={`px-3 py-1.5 rounded-lg font-medium ${mode === 'country' ? 'bg-white shadow-sm text-ink-900' : 'text-ink-500'}`}>By Country</button>
+          <button onClick={() => setModeAndReset('city')} className={`px-3 py-1.5 rounded-lg font-medium ${mode === 'city' ? 'bg-white shadow-sm text-ink-900' : 'text-ink-500'}`}>By City</button>
+        </div>
+        {mode === 'city' && (
+          <select
+            className="input w-auto text-sm"
+            value={countryFilter}
+            onChange={(e) => { setCountryFilter(e.target.value); setExpanded(null) }}
+            title="Restrict the city list to a single country"
+          >
+            <option value="">All countries</option>
+            {segments.countries.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+        <div className="text-xs text-ink-500 flex-1 min-w-[200px]">
+          <strong className="text-ink-700">{grandTotalCustomers}</strong> customer{grandTotalCustomers === 1 ? '' : 's'} across <strong className="text-ink-700">{buckets.length}</strong> {mode === 'country' ? (buckets.length === 1 ? 'country' : 'countries') : (buckets.length === 1 ? 'city' : 'cities')} · <strong className="text-ink-700">{inr(grandTotalSpend)}</strong> total spend
+        </div>
+        <button
+          className="btn-ghost text-sm"
+          disabled={!grandTotalCustomers}
+          onClick={exportAll}
+          title="Download every customer in the current view as CSV"
+        >
+          <Download size={14} /> Export all
+        </button>
+      </Card>
+
+      {buckets.length === 0 ? (
+        <Card className="p-8 text-center text-sm text-ink-500">No customers found{countryFilter ? ` in ${countryFilter}` : ''}.</Card>
+      ) : (
+        <div className="space-y-3">
+          {buckets.map(({ key, label, sub, rows }) => {
+            const isOpen = expanded === key
+            const totalSpend = rows.reduce((s, r) => s + r.lifetimeSpend, 0)
+            return (
+              <Card key={key} className="overflow-hidden">
+                <div className="w-full px-4 py-3 flex items-center gap-3">
+                  <Globe size={16} className="text-brand-600 shrink-0" />
+                  <button onClick={() => setExpanded(isOpen ? null : key)} className="flex-1 text-left">
+                    <div className="font-semibold text-ink-900">{label}{sub ? <span className="ml-2 text-xs font-normal text-ink-500">{sub}</span> : null}</div>
+                    <div className="text-xs text-ink-500 mt-0.5">{rows.length} customer{rows.length === 1 ? '' : 's'} · {inr(totalSpend)} lifetime spend</div>
+                  </button>
+                  <button
+                    className="chip border border-ink-200 text-ink-600 hover:border-brand-400"
+                    onClick={(e) => { e.stopPropagation(); exportBucket(sub ? `${label}-${sub}` : label, rows) }}
+                    title="Download marketing list as CSV"
+                  >
+                    <Download size={11} /> CSV
+                  </button>
+                  <Chip className="bg-ink-100 text-ink-700">{rows.length}</Chip>
+                </div>
+                {isOpen && (
+                  <div className="border-t border-ink-100">
+                    <div className="hidden sm:grid grid-cols-12 gap-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400 bg-ink-50">
+                      <div className="col-span-3">Customer</div>
+                      <div className="col-span-3">Contact</div>
+                      <div className="col-span-2">{mode === 'country' ? 'City' : 'Country'}</div>
+                      <div className="col-span-2 text-right">Lifetime spend</div>
+                      <div className="col-span-2 text-right">Last purchase</div>
+                    </div>
+                    <div className="divide-y divide-ink-100">
+                      {rows.map((r) => (
+                        <Link
+                          key={r.customerId}
+                          to={`/customers/${r.customerId}`}
+                          className="grid grid-cols-2 sm:grid-cols-12 gap-2 px-4 py-2.5 text-sm hover:bg-brand-50"
+                        >
+                          <div className="sm:col-span-3 font-semibold text-ink-800">{r.name}</div>
+                          <div className="sm:col-span-3 text-xs text-ink-500"><div>{r.phone}</div>{r.email && <div>{r.email}</div>}</div>
+                          <div className="sm:col-span-2 text-xs text-ink-600">{mode === 'country' ? r.city : r.country}</div>
+                          <div className="sm:col-span-2 text-right text-xs tabular-nums"><div className="font-semibold text-ink-900">{inr(r.lifetimeSpend)}</div><div className="text-ink-500">{r.invoiceCount} invoice{r.invoiceCount === 1 ? '' : 's'}</div></div>
                           <div className="sm:col-span-2 text-right text-xs text-ink-500 tabular-nums">{r.lastPurchaseAt ? formatDate(r.lastPurchaseAt) : '—'}</div>
                         </Link>
                       ))}
