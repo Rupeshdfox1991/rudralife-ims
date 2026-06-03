@@ -428,6 +428,11 @@ function EditCustomerModal({ customer, actor, onClose }: { customer: Customer; a
   // so it stays a toggle on the customer record. Other tags (e.g. 'repeat',
   // 'first-time') are preserved verbatim — only the VIP membership is editable here.
   const [isVip, setIsVip] = useState(customer.tags?.includes('VIP') ?? false)
+  // Spiritual preferences — multi-select from the 5 canonical intents that the
+  // catalog leans on. Used downstream to recommend Mukhi matches and to filter
+  // marketing pulls. Stored on the customer record verbatim.
+  const [prefs, setPrefs] = useState<Set<string>>(new Set(customer.spiritualPreferences ?? []))
+  const togglePref = (p: string) => setPrefs((s) => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n })
   const submit = async () => {
     if (!name.trim() || !phone.trim()) return
     try {
@@ -442,6 +447,7 @@ function EditCustomerModal({ customer, actor, onClose }: { customer: Customer; a
         shippingAddress: shipSame ? undefined : (anyFilled(shipping) ? shipping : undefined),
         city: billing.city || customer.city,
         tags: nextTags,
+        spiritualPreferences: [...prefs],
       }, actor)
       onClose()
     } catch (e) {
@@ -470,6 +476,28 @@ function EditCustomerModal({ customer, actor, onClose }: { customer: Customer; a
         <span className="font-semibold">{isVip ? 'VIP customer' : 'Mark as VIP'}</span>
         <span className="text-[11px] text-ink-500">— surfaces a Crown chip across Customers, Reports, and the customer ledger.</span>
       </button>
+
+      {/* Spiritual preferences — tag the intents this customer follows so the
+          recommender can suggest matching Mukhi and the marketing report can
+          pivot by intent. Click to toggle. */}
+      <div className="text-[11px] uppercase tracking-wide text-ink-400 mt-3 mb-1.5">Spiritual preferences</div>
+      <div className="flex flex-wrap gap-1.5">
+        {(['wealth', 'protection', 'career', 'health', 'peace'] as const).map((p) => {
+          const on = prefs.has(p)
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => togglePref(p)}
+              className={`chip border capitalize text-xs ${on ? 'bg-violet-100 border-violet-300 text-violet-800' : 'bg-white border-ink-200 text-ink-600 hover:border-violet-300'}`}
+              aria-pressed={on}
+            >
+              {p}
+            </button>
+          )
+        })}
+      </div>
+
       <div className="text-[11px] uppercase tracking-wide text-ink-400 mt-3 mb-1">Billing address</div>
       <AddressFields value={billing} onChange={setBilling} />
       <label className="flex items-center gap-2 text-xs text-ink-600 mt-3 mb-1">
@@ -507,6 +535,8 @@ function AddCustomerCard({ actor }: { actor: ID }) {
   const [billing, setBilling] = useState<Address>({})
   const [shipping, setShipping] = useState<Address>({})
   const [shipSame, setShipSame] = useState(true)
+  const [prefs, setPrefs] = useState<Set<string>>(new Set())
+  const togglePref = (p: string) => setPrefs((s) => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n })
   const [justAdded, setJustAdded] = useState<string | null>(null)
 
   // Live duplicate detection — surfaces an existing match as soon as enough of a
@@ -521,6 +551,7 @@ function AddCustomerCard({ actor }: { actor: ID }) {
   const reset = () => {
     setName(''); setPhone(''); setEmail(''); setGotra('')
     setBilling({}); setShipping({}); setShipSame(true)
+    setPrefs(new Set())
   }
 
   const submit = async () => {
@@ -534,6 +565,7 @@ function AddCustomerCard({ actor }: { actor: ID }) {
         billingAddress: anyFilled(billing) ? billing : undefined,
         shippingAddress: shipSame ? undefined : (anyFilled(shipping) ? shipping : undefined),
         city: billing.city || undefined,
+        spiritualPreferences: prefs.size > 0 ? [...prefs] : undefined,
       }, actor)
       setJustAdded(c.name)
       reset()
@@ -590,8 +622,26 @@ function AddCustomerCard({ actor }: { actor: ID }) {
         </>
       )}
 
+      <div className="text-[11px] uppercase tracking-wide text-ink-400 mt-3 mb-1.5">Spiritual preferences (optional)</div>
+      <div className="flex flex-wrap gap-1.5">
+        {(['wealth', 'protection', 'career', 'health', 'peace'] as const).map((p) => {
+          const on = prefs.has(p)
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => togglePref(p)}
+              className={`chip border capitalize text-xs ${on ? 'bg-violet-100 border-violet-300 text-violet-800' : 'bg-white border-ink-200 text-ink-600 hover:border-violet-300'}`}
+              aria-pressed={on}
+            >
+              {p}
+            </button>
+          )
+        })}
+      </div>
+
       <div className="flex justify-end gap-2 mt-4">
-        <button className="btn-ghost" onClick={reset} disabled={!name && !phone && !email && !gotra && !anyFilled(billing) && !anyFilled(shipping)}>Clear</button>
+        <button className="btn-ghost" onClick={reset} disabled={!name && !phone && !email && !gotra && !anyFilled(billing) && !anyFilled(shipping) && prefs.size === 0}>Clear</button>
         <button className="btn-primary" disabled={!canSave} onClick={submit}>
           <UserPlus size={14} /> Add customer
         </button>
