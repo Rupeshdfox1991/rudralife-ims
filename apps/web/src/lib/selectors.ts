@@ -131,26 +131,52 @@ export function saleCustomer(db: Database, sale: { customerId: ID; customerSnaps
  * resolve to the same customer. Email match is case-insensitive substring.
  * The function returns the FIRST hit — duplicates would be cleaned in the
  * Customers master (admin can merge). Returns undefined for "no match".
+ *
+ * Phone matching rules — designed to avoid false positives that auto-fill a
+ * billing form before the operator has typed enough to disambiguate:
+ *
+ *   1. The dial-code prefix (e.g. "+91") is stripped FIRST so 2 typed local
+ *      digits don't get counted as 4 (the "91XX" bug). The threshold runs
+ *      against LOCAL digits only.
+ *   2. At least 6 local digits must be typed before lookup runs — a 6-digit
+ *      suffix uniquely identifies almost every customer in a sane book.
+ *   3. Match is `endsWith` on the digit suffix — the typed digits must equal
+ *      the END of the stored phone's digit stream. NOT substring `includes`,
+ *      because Indian numbers share long runs of leading digits ("+91 98…")
+ *      and `includes` was reliably firing on accidental fragments.
  */
 export function findCustomerByContact(db: Database, contact: string) {
   const q = contact.trim()
   if (!q) return undefined
   if (q.includes('@')) {
+    // Same false-positive trap as the old phone matcher — typing just "@"
+    // is enough to trip `includes('@')`, then a substring match against any
+    // stored email returned the first hit (most likely every customer).
+    // Gate on a minimal valid-looking shape, then match by EXACT equality
+    // (case-insensitive). No substring fallback — partial fragments must
+    // not auto-fill the form.
+    const at = q.indexOf('@')
+    const local = q.slice(0, at)
+    const domain = q.slice(at + 1)
+    if (local.length < 2 || domain.length < 4 || !domain.includes('.')) return undefined
     const ql = q.toLowerCase()
     return db.customers.find((c) => c.email?.toLowerCase() === ql)
-      ?? db.customers.find((c) => c.email?.toLowerCase().includes(ql))
   }
-  const digits = q.replace(/\D/g, '')
-  if (digits.length < 4) return undefined
-  // Exact match first (last-N digits), then partial — handles country-code mismatch.
-  const tailEqual = (a: string, b: string) => {
-    const x = a.replace(/\D/g, ''); const y = b.replace(/\D/g, '')
-    if (!x || !y) return false
-    const n = Math.min(x.length, y.length)
-    return x.slice(-n) === y.slice(-n)
+  // Strip a leading "+<dial>" — anything from "+" to the first space, OR
+  // (when no space) the longest contiguous "+digits" prefix. Falls back to
+  // the raw string when no "+" is present (operator typed plain digits).
+  const stripDial = (raw: string): string => {
+    const trimmed = raw.trim()
+    if (!trimmed.startsWith('+')) return trimmed
+    const space = trimmed.indexOf(' ')
+    return space === -1 ? trimmed.replace(/^\+\d+/, '') : trimmed.slice(space + 1)
   }
-  return db.customers.find((c) => tailEqual(c.phone, digits))
-    ?? db.customers.find((c) => c.phone.replace(/\D/g, '').includes(digits))
+  const typed = stripDial(q).replace(/\D/g, '')
+  if (typed.length < 6) return undefined
+  return db.customers.find((c) => {
+    const stored = stripDial(c.phone).replace(/\D/g, '')
+    return stored.length >= typed.length && stored.endsWith(typed)
+  })
 }
 export function skuFor(db: Database, id?: ID) {
   return db.skus.find((s) => s.id === id)

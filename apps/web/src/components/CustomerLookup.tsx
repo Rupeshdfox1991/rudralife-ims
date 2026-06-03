@@ -5,6 +5,7 @@ import { repo } from '@/data/repo'
 import { Card, Field } from '@/components/ui'
 import { findCustomerByContact } from '@/lib/selectors'
 import { COUNTRIES, DEFAULT_COUNTRY, statesFor, citiesFor } from '@/lib/locations'
+import { PhoneInput, localPhoneDigits } from '@/components/PhoneInput'
 import type { Address, Customer, ID } from '@/lib/types'
 
 // ============================================================================
@@ -68,7 +69,10 @@ function SelectedCard({ customer, onChange }: { customer: Customer; onChange: ()
 function LookupOrEditForm({ onPick, actor }: { onPick: (id: ID) => void; actor: ID }) {
   const db = useDb()
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  // Phone defaults to the +91 dial code so the operator can just type the
+  // local number; PhoneInput surfaces a country picker that mirrors the
+  // selection into billing/shipping.country below.
+  const [phone, setPhone] = useState('+91 ')
   const [email, setEmail] = useState('')
   const [gotra, setGotra] = useState('')
   const [billing, setBilling] = useState<Address>({})
@@ -84,7 +88,10 @@ function LookupOrEditForm({ onPick, actor }: { onPick: (id: ID) => void; actor: 
   // Live match — runs on every keystroke. The first time we see a new match id,
   // we adopt the customer's master values into the form. After that the user
   // edits freely; we only re-link if they erase the contact and a different one matches.
-  const phoneMatch = phone.replace(/\D/g, '').length >= 4 ? findCustomerByContact(db, phone) : undefined
+  // Lookup gated on LOCAL digits — the dial-code prefix doesn't count toward
+  // the threshold, and findCustomerByContact additionally requires 6+ local
+  // digits before it returns a match.
+  const phoneMatch = localPhoneDigits(phone).length >= 6 ? findCustomerByContact(db, phone) : undefined
   const emailMatch = email.includes('@') ? findCustomerByContact(db, email) : undefined
   const match = phoneMatch ?? emailMatch
 
@@ -159,7 +166,17 @@ function LookupOrEditForm({ onPick, actor }: { onPick: (id: ID) => void; actor: 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Field label="Name *"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" autoFocus /></Field>
         <Field label="Gotra (optional)"><input className="input" value={gotra} onChange={(e) => setGotra(e.target.value)} placeholder="e.g. Bharadwaj" /></Field>
-        <Field label="Phone *"><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 99887 76655" /></Field>
+        <div className="sm:col-span-2">
+          <PhoneInput
+            value={phone}
+            onChange={setPhone}
+            onCountryChange={(country) => {
+              setBilling((b) => ({ ...b, country }))
+              if (shipSame) setShipping((s) => ({ ...s, country }))
+            }}
+            required
+          />
+        </div>
         <Field label="Email"><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></Field>
       </div>
 

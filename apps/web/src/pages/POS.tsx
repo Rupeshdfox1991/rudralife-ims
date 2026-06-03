@@ -11,6 +11,7 @@ import { FindOpenBillButton } from '@/components/FindOpenBill'
 import { beadMatches, comboMatches } from '@/lib/search'
 import { CustomerLookup } from '@/components/CustomerLookup'
 import { LOGISTICS_PROVIDERS, OTHER_PROVIDER } from '@/lib/logistics'
+import { PhoneInput } from '@/components/PhoneInput'
 import type { SaleLine, SaleChannel, PaymentMode, ID, Sale, EntityKind } from '@/lib/types'
 import { Store, Globe, Tent } from 'lucide-react'
 
@@ -388,21 +389,27 @@ function NewSale({ onDone }: { onDone: () => void }) {
 
 export function QuickCustomer({ onClose, onCreated, actor }: { onClose: () => void; onCreated: (id: ID) => void; actor: string }) {
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  // Phone defaults to the +91 dial code so the operator just types the local
+  // number; the picker swaps to other countries when needed. Country is mirrored
+  // into billing/shipping so the customer record carries the place of supply.
+  const [phone, setPhone] = useState('+91 ')
+  const [country, setCountry] = useState('India')
   const [city, setCity] = useState('')
   return (
     <Modal open onClose={onClose} title="New customer" footer={<>
       <button className="btn-ghost" onClick={onClose}>Cancel</button>
-      <button className="btn-primary" disabled={!name || !phone} onClick={async () => {
-        try { const c = await repo.createCustomer({ name, phone, city }, actor); onCreated(c.id) }
+      <button className="btn-primary" disabled={!name || phone.trim().length <= 4} onClick={async () => {
+        try {
+          const billingAddress = city || country ? { city: city || undefined, country } : undefined
+          const c = await repo.createCustomer({ name, phone, city, billingAddress, shippingAddress: billingAddress }, actor)
+          onCreated(c.id)
+        }
         catch (e) { alert(e instanceof Error ? e.message : 'Failed to add customer.') }
       }}>Add</button>
     </>}>
       <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Phone"><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <Field label="City"><input className="input" value={city} onChange={(e) => setCity(e.target.value)} /></Field>
-      </div>
+      <PhoneInput value={phone} onChange={setPhone} onCountryChange={setCountry} required />
+      <Field label="City"><input className="input" value={city} onChange={(e) => setCity(e.target.value)} /></Field>
     </Modal>
   )
 }

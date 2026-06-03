@@ -8,6 +8,7 @@ import { PageHeader, Card, Chip, Modal, EmptyState, Avatar, Field } from '@/comp
 import { inr, compactInr, formatDate, formatDateTime } from '@/lib/format'
 import { customerStats, userName, findCustomerByContact, netRevenue, customerLedger, billPaymentStatus, BILL_PAYMENT_STATUS_META } from '@/lib/selectors'
 import { formatAddressMultiLine, AddressFields } from '@/components/CustomerLookup'
+import { PhoneInput, localPhoneDigits } from '@/components/PhoneInput'
 import { ChannelTag } from '@/pages/POS'
 import type { Address, Customer, ID, SaleChannel } from '@/lib/types'
 
@@ -116,7 +117,14 @@ export function CustomerDetailPage() {
     <div>
       <PageHeader
         title={<span className="flex items-center gap-2"><Users size={20} /> {c.name}</span>}
-        subtitle={`Customer master · ${ledger.invoiceCount} purchase${ledger.invoiceCount === 1 ? '' : 's'} · ${ledger.byRecommender.length} recommender${ledger.byRecommender.length === 1 ? '' : 's'} on record`}
+        subtitle={(() => {
+          // `byRecommender` contains an "Unattributed" bucket for direct sales
+          // (useful for the row list below). The caption MUST count only real
+          // recommenders — filter on `userId` so a customer with 3 direct + 1
+          // recommender-attributed bill reads "1 recommender on record", not 2.
+          const recCount = ledger.byRecommender.filter((r) => r.userId).length
+          return `Customer master · ${ledger.invoiceCount} purchase${ledger.invoiceCount === 1 ? '' : 's'} · ${recCount} recommender${recCount === 1 ? '' : 's'} on record`
+        })()}
         actions={
           <div className="flex items-center gap-2">
             <Link to="/customers" className="btn-ghost text-sm"><ArrowLeft size={14} /> All customers</Link>
@@ -462,7 +470,15 @@ function EditCustomerModal({ customer, actor, onClose }: { customer: Customer; a
       <div className="grid grid-cols-2 gap-2">
         <Field label="Name *"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Gotra"><input className="input" value={gotra} onChange={(e) => setGotra(e.target.value)} /></Field>
-        <Field label="Phone *"><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        <PhoneInput
+          value={phone}
+          onChange={setPhone}
+          onCountryChange={(country) => {
+            setBilling((b) => ({ ...b, country }))
+            if (shipSame) setShipping((s) => ({ ...s, country }))
+          }}
+          required
+        />
         <Field label="Email"><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
       </div>
       {/* VIP toggle — judgment call, manual. */}
@@ -529,7 +545,9 @@ function anyFilled(a: Address): boolean {
 function AddCustomerCard({ actor }: { actor: ID }) {
   const db = useDb()
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  // Default to +91 so the operator just types the local number; PhoneInput
+  // exposes the country picker and mirrors the choice into the address blocks.
+  const [phone, setPhone] = useState('+91 ')
   const [email, setEmail] = useState('')
   const [gotra, setGotra] = useState('')
   const [billing, setBilling] = useState<Address>({})
@@ -542,14 +560,15 @@ function AddCustomerCard({ actor }: { actor: ID }) {
   // Live duplicate detection — surfaces an existing match as soon as enough of a
   // phone/email is typed. Admin can click through to that customer instead of
   // creating a duplicate.
-  const phoneMatch = phone.replace(/\D/g, '').length >= 4 ? findCustomerByContact(db, phone) : undefined
+  // Local-digits threshold — see [[CustomerLookup]] for the rationale.
+  const phoneMatch = localPhoneDigits(phone).length >= 6 ? findCustomerByContact(db, phone) : undefined
   const emailMatch = email.includes('@') ? findCustomerByContact(db, email) : undefined
   const duplicate = phoneMatch ?? emailMatch
 
   const canSave = name.trim().length > 0 && phone.trim().length > 0 && !duplicate
 
   const reset = () => {
-    setName(''); setPhone(''); setEmail(''); setGotra('')
+    setName(''); setPhone('+91 '); setEmail(''); setGotra('')
     setBilling({}); setShipping({}); setShipSame(true)
     setPrefs(new Set())
   }
@@ -596,7 +615,15 @@ function AddCustomerCard({ actor }: { actor: ID }) {
       <div className="grid sm:grid-cols-2 gap-3 mb-3">
         <Field label="Name *"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer's full name" /></Field>
         <Field label="Gotra (optional)"><input className="input" value={gotra} onChange={(e) => setGotra(e.target.value)} placeholder="e.g. Bharadwaj" /></Field>
-        <Field label="Phone *"><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 99887 76655" /></Field>
+        <PhoneInput
+          value={phone}
+          onChange={setPhone}
+          onCountryChange={(country) => {
+            setBilling((b) => ({ ...b, country }))
+            if (shipSame) setShipping((s) => ({ ...s, country }))
+          }}
+          required
+        />
         <Field label="Email"><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></Field>
       </div>
 
