@@ -10,7 +10,7 @@ import { EditStoreTeamModal } from '@/components/EditStoreTeamModal'
 import { BeadDetail } from '@/components/BeadDetail'
 import { ConvertGradeModal, CONVERTIBLE_STATES } from '@/components/ConvertGrade'
 import { beadStateMeta, lotStateMeta, NT_LOT_STATES, PRIORITY_META, priorityRank, COMBINATION_STATE_META } from '@/lib/stateMachine'
-import { locationName, userName, combinationPrice, exhibitionLabel, vendorLabelOf } from '@/lib/selectors'
+import { locationName, locationDisplayName, userName, combinationPrice, exhibitionLabel, vendorLabelOf } from '@/lib/selectors'
 import { beadMatches, comboMatches } from '@/lib/search'
 import { inr, formatDate } from '@/lib/format'
 import type { Bead, Combination, ID, Lot, TestPriority } from '@/lib/types'
@@ -303,11 +303,11 @@ export function TransferIn() {
     const cb = combos
       .filter((c) => comboMatches(db, c, scan))
       .slice(0, 5)
-      .map((c) => { const inTransit = inTransitDest.combo.has(c.id); return { kind: 'combination' as const, id: c.id, label: `${c.barcode} · ${c.title} — ${inTransit ? 'in transit to' : 'from'} ${locationName(db, sourceLocOfCombo(c))}` } })
+      .map((c) => { const inTransit = inTransitDest.combo.has(c.id); return { kind: 'combination' as const, id: c.id, label: `${c.barcode} · ${c.title} — ${inTransit ? 'in transit to' : 'from'} ${locationDisplayName(db, sourceLocOfCombo(c))}` } })
     const bd = beads
       .filter((b) => beadMatches(db, b, scan))
       .slice(0, 8)
-      .map((b) => { const inTransit = inTransitDest.bead.has(b.id); return { kind: 'bead' as const, id: b.id, label: `${b.barcode} · ${b.mukhi}M — ${inTransit ? 'in transit to' : 'from'} ${locationName(db, sourceLocOfBead(b))}` } })
+      .map((b) => { const inTransit = inTransitDest.bead.has(b.id); return { kind: 'bead' as const, id: b.id, label: `${b.barcode} · ${b.mukhi}M — ${inTransit ? 'in transit to' : 'from'} ${locationDisplayName(db, sourceLocOfBead(b))}` } })
     return [...cb, ...bd]
   }, [scan, beads, combos, db])
 
@@ -352,7 +352,7 @@ export function TransferIn() {
         <Field label="Coming from (optional filter)">
           <select className="input" value={fromLoc} onChange={(e) => { setFromLoc(e.target.value); setDone('') }}>
             <option value="">Any location with returnable stock</option>
-            {sourceLocs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {sourceLocs.map((l) => <option key={l.id} value={l.id}>{locationDisplayName(db, l.id)}</option>)}
           </select>
         </Field>
 
