@@ -212,7 +212,12 @@ export function inventoryStats(db: Database) {
   const sellable = beads.filter((b) => b.state === 'sellable')
   const sellableValue = sellable.reduce((s, b) => s + livePrice(db, b), 0)
   const certified = beads.length
-  const highValue = beads.filter((b) => b.highValue && !['sold', 'archived'].includes(b.state))
+  // "On hand as an individual bead" — exclude beads that have left the
+  // inventory (sold, archived) AND beads that have been consumed into an
+  // assembled product (recombined). A recombined Ganesh isn't a bead in
+  // founder custody anymore — it's a component of a Siddha Mala that the
+  // assembled-product surfaces account for separately.
+  const highValue = beads.filter((b) => b.highValue && !['sold', 'archived', 'recombined'].includes(b.state))
   const highValueAmount = highValue.reduce((s, b) => s + (livePrice(db, b) || b.costValue), 0)
   const uncertifiedQty = db.lots.filter((l) => !['consumed', 'rejected', 'vendor_return'].includes(l.state)).reduce((s, l) => s + l.quantity, 0)
   const aging = sellable.filter((b) => daysBetween(b.createdAt, nowISO()) >= AGING_DAYS)
@@ -240,20 +245,34 @@ export function salesStats(db: Database) {
   const collected = sales.reduce((s, x) => s + (x.kind === 'credit_note' ? -x.paidTotal : x.paidTotal), 0)
   const dues = sales.reduce((s, x) => s + (x.kind === 'credit_note' ? 0 : x.dueTotal), 0)
 
-  const byExhibition = group(sales, (s) => s.exhibitionId ?? 'walk-in', (s) => s.grandTotal)
-  const byRecommender = group(sales, (s) => s.recommenderUserId ?? 'none', (s) => s.grandTotal)
-  const byMukhi = group(
-    sales.flatMap((s) => s.lines),
+  // Split invoices vs credit notes ONCE so every aggregation below stays net
+  // of refunds. Credit-note lines are stored with positive lineTotals so they
+  // can't simply be flatMapped into the same bucket — a refunded combination
+  // would otherwise INFLATE comboRevenue instead of subtracting from it.
+  const invoices = sales.filter((s) => s.kind !== 'credit_note')
+  const creditNotes = sales.filter((s) => s.kind === 'credit_note')
+  const netGroup = <T,>(invs: T[], cns: T[], key: (x: T) => string, val: (x: T) => number) => {
+    const m = new Map<string, number>()
+    invs.forEach((x) => m.set(key(x), (m.get(key(x)) ?? 0) + val(x)))
+    cns.forEach((x) => m.set(key(x), (m.get(key(x)) ?? 0) - val(x)))
+    return [...m.entries()].map(([k, v]) => ({ key: k, value: v })).sort((a, b) => b.value - a.value)
+  }
+  const byExhibition = netGroup(invoices, creditNotes, (s) => s.exhibitionId ?? 'walk-in', (s) => s.grandTotal)
+  const byRecommender = netGroup(invoices, creditNotes, (s) => s.recommenderUserId ?? 'none', (s) => s.grandTotal)
+  const invoiceLines = invoices.flatMap((s) => s.lines)
+  const creditLines = creditNotes.flatMap((s) => s.lines)
+  const byMukhi = netGroup(invoiceLines, creditLines,
     (l) => (l.mukhi ? `${l.mukhi} Mukhi` : 'Other'),
     (l) => l.lineTotal,
   )
-  const comboLines = sales.flatMap((s) => s.lines).filter((l) => l.refKind === 'combination')
-  const looseLines = sales.flatMap((s) => s.lines).filter((l) => l.refKind !== 'combination')
+  const isCombo = (l: { refKind: string }) => l.refKind === 'combination'
+  const sumLines = (rows: typeof invoiceLines, pred: (l: typeof invoiceLines[number]) => boolean) =>
+    rows.filter(pred).reduce((s, l) => s + l.lineTotal, 0)
   return {
     count: sales.length, revenue, collected, dues,
     byExhibition, byRecommender, byMukhi,
-    comboRevenue: comboLines.reduce((s, l) => s + l.lineTotal, 0),
-    looseRevenue: looseLines.reduce((s, l) => s + l.lineTotal, 0),
+    comboRevenue: sumLines(invoiceLines, isCombo) - sumLines(creditLines, isCombo),
+    looseRevenue: sumLines(invoiceLines, (l) => !isCombo(l)) - sumLines(creditLines, (l) => !isCombo(l)),
   }
 }
 

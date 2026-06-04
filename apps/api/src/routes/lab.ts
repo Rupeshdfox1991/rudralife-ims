@@ -524,10 +524,21 @@ export async function labRoutes(app: FastifyInstance) {
     if (!lot) return reply.code(404).send({ error: 'Lot not found.' })
     if (lot.quantity < input.count) return reply.code(400).send({ error: `Only ${lot.quantity} bead(s) remain in this lot.` })
 
-    const highValue = lot.mukhi >= 14
-    const dest = input.toLocationId ? await Location.findById(input.toLocationId) : null
-    const mainStore = dest ?? await Location.findOne({ code: 'MUM' }) ?? await Location.findOne({ type: 'retail_store' })
-    const destId = mainStore?._id ?? lot.locationId
+    // High-value beads surface on the dashboard's "High-value holdings" tile.
+    // The threshold is 14+ Mukhi for numbered grades, OR any named variety
+    // (Ganesh / Gaurishankar / Trijuti / Sawar) — those are individually
+    // priced premium beads regardless of mukhi.
+    const highValue = (lot.mukhi != null && lot.mukhi >= 14) || lot.varietyName != null
+    // Placement rule:
+    //   1. Explicit toLocationId from the caller wins (operator override).
+    //   2. Else high-value → Founder Vault (Store T) by convention.
+    //   3. Else the default Mumbai Main Store / first retail store.
+    // The custodian on the bead follows the placement so audits stay clean.
+    const explicit = input.toLocationId ? await Location.findById(input.toLocationId) : null
+    const vault = highValue ? await Location.findOne({ type: 'founder_store' }) : null
+    const mainStore = await Location.findOne({ code: 'MUM' }) ?? await Location.findOne({ type: 'retail_store' })
+    const placement = explicit ?? vault ?? mainStore
+    const destId = placement?._id ?? lot.locationId
 
     // Grade code from the SizeGrade master.
     const grade = await SizeGrade.findOne({ name: input.sizeTier })
@@ -557,7 +568,7 @@ export async function labRoutes(app: FastifyInstance) {
         _id: beadId, barcode,
         lotId: lot._id, batchId: lot.batchId, vendorId: lot.vendorId,
         mukhi: lot.mukhi, sizeTier: input.sizeTier, state: 'sellable', locationId: destId,
-        custodianUserId: mainStore?.custodianUserId ?? lot.custodianUserId,
+        custodianUserId: placement?.custodianUserId ?? lot.custodianUserId,
         certificateId: certId, costValue: perBead,
         skuId: input.skuId, price: masterPrice, highValue,
         packedAt: now,
@@ -575,7 +586,7 @@ export async function labRoutes(app: FastifyInstance) {
       await Movement.create({
         entityKind: 'bead', entityId: beadId, type: 'certified',
         toState: 'sellable', toLocationId: destId, byUserId: actorId,
-        note: `${input.params.productName ?? `${lot.mukhi} Mukhi ${input.sizeTier}`} certified → ${mainStore?.name ?? 'store'}`,
+        note: `${input.params.productName ?? (lot.varietyName ? `${lot.varietyName} ${input.sizeTier}` : `${lot.mukhi} Mukhi ${input.sizeTier}`)} certified → ${placement?.name ?? 'store'}`,
       })
     }
 

@@ -29,7 +29,11 @@ const BeadSchema = new Schema(
     // (Ganesh, Gaurishankar, Trijuti, Sawar). Exactly one is set per bead.
     mukhi: { type: Number, min: 1, index: true },
     varietyName: { type: String, trim: true, index: true },
-    sizeTier: { type: String, required: true, trim: true, index: true },
+    // Optional at the schema level so named-variety beads (Ganesh / Gauri-
+    // Shankar / Trijuti / Sawar — no Mukhi count, no size grade) round-trip
+    // through bead.save() cleanly. The certify-beads zod still requires it
+    // for numbered grades, so the certification flow itself gates it.
+    sizeTier: { type: String, trim: true, index: true },
     state: { type: String, enum: BEAD_STATES, required: true, default: 'certified', index: true },
     locationId: { type: String, required: true, ref: 'Location', index: true },
     custodianUserId: { type: String, ref: 'User' },

@@ -412,7 +412,7 @@ const insightsWidgets: Widget[] = [
             <div className="grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-brand-600"><Gem size={22} /></div>
             <div>
               <div className="text-2xl font-bold tabular-nums">{compactInr(inv.highValueAmount)}</div>
-              <div className="text-xs text-ink-500">{inv.highValueCount} premium beads (14 Mukhi+ in founder custody)</div>
+              <div className="text-xs text-ink-500">{inv.highValueCount} premium bead{inv.highValueCount === 1 ? '' : 's'} in founder custody — 14 Mukhi+, 1 Mukhi XL, named varieties</div>
             </div>
           </div>
           <div className="text-xs text-ink-500 border-t border-ink-100 pt-2">
