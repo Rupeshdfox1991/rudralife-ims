@@ -344,6 +344,26 @@ export function TransferIn() {
     setSel([]); setScan(''); setErr('')
   }
 
+  // Inbound dispatches awaiting acceptance at Mumbai — typically vault →
+  // Mumbai moves of premium stock. These don't need a recommender code (the
+  // server treats internal-to-Mumbai dispatches as code-exempt), so the UI
+  // is a single one-click Accept All per dispatch.
+  const inboundToMumbai = useMemo(() => {
+    if (!mumbai) return [] as typeof db.dispatches
+    return db.dispatches.filter((d) => d.status === 'dispatched' && d.toLocationId === mumbai.id)
+  }, [db.dispatches, mumbai])
+  const [acceptingId, setAcceptingId] = useState<ID | null>(null)
+  const acceptInbound = async (d: typeof db.dispatches[number]) => {
+    setAcceptingId(d.id); setErr('')
+    const decisions = d.items
+      .filter((it) => !it.recalled)
+      .map((it) => ({ kind: it.kind, id: it.id, accepted: true }))
+    const r = await repo.acceptDispatch(d.id, decisions, 'internal', user!.id)
+    setAcceptingId(null)
+    if (!r.ok) { setErr(r.error ?? 'Failed to accept the inbound dispatch.'); return }
+    setDone(`Received ${decisions.length} item${decisions.length !== 1 ? 's' : ''} from ${locationDisplayName(db, d.fromLocationId)} into the Mumbai Main Store.`)
+  }
+
   // Safety net — when "Coming from" is an exhibition, surface any sellable beads
   // still at that exhibition (and not inside a combination) that AREN'T already in
   // this Transfer In selection. Two outcomes per row: scan it in (it's actually
@@ -365,6 +385,47 @@ export function TransferIn() {
   return (
     <div>
       <PageHeader title="Transfer In — Mumbai Main Store" subtitle="Bring stock back into the Mumbai Main Store — e.g. unsold items returning from an exhibition or another store. Scan a barcode, or type a barcode / product name and press Enter." />
+
+      {inboundToMumbai.length > 0 && (
+        <Card className="p-4 max-w-2xl mb-4 border-sky-300">
+          <div className="flex items-center gap-2 mb-2">
+            <ArrowDownToLine size={16} className="text-sky-600" />
+            <div className="font-semibold text-ink-900">
+              {inboundToMumbai.length} inbound dispatch{inboundToMumbai.length !== 1 ? 'es' : ''} awaiting acceptance
+            </div>
+            <Chip className="bg-sky-100 text-sky-700 ml-auto">From within</Chip>
+          </div>
+          <p className="text-sm text-ink-500 mb-3">
+            Stock dispatched into the Mumbai Main Store from the Founder Vault or another internal location. One click accepts everything in the dispatch — no recommender code required for internal moves.
+          </p>
+          <div className="space-y-2">
+            {inboundToMumbai.map((d) => {
+              const activeItems = d.items.filter((it) => !it.recalled)
+              const itemLabels = activeItems.slice(0, 3).map((it) => {
+                if (it.kind === 'combination') { const c = db.combinations.find((x) => x.id === it.id); return c ? `${c.title}` : it.id }
+                const b = db.beads.find((x) => x.id === it.id); return b ? `${b.varietyName ?? `${b.mukhi}M`} · ${b.barcode}` : it.id
+              })
+              const extra = activeItems.length - itemLabels.length
+              return (
+                <div key={d.id} className="rounded-xl border border-ink-100 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-ink-800">{locationDisplayName(db, d.fromLocationId)} → Mumbai Main Store</div>
+                    <div className="text-xs text-ink-500 mt-0.5">{activeItems.length} item{activeItems.length !== 1 ? 's' : ''}: {itemLabels.join(', ')}{extra > 0 ? ` + ${extra} more` : ''}</div>
+                  </div>
+                  <button
+                    className="btn-primary shrink-0"
+                    disabled={acceptingId === d.id}
+                    onClick={() => acceptInbound(d)}
+                  >
+                    <ArrowDownToLine size={14} /> {acceptingId === d.id ? 'Accepting…' : `Accept all ${activeItems.length}`}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
       <Card className="p-4 max-w-2xl">
         <Field label="Coming from (optional filter)">
           <select className="input" value={fromLoc} onChange={(e) => { setFromLoc(e.target.value); setDone('') }}>
@@ -539,7 +600,8 @@ function ReadyProductsView({ locationId }: { locationId?: ID } = {}) {
             <div className="mt-2 flex flex-wrap gap-1">
               {c.componentBeadIds.map((bid) => {
                 const b = db.beads.find((x) => x.id === bid)
-                return <Chip key={bid} className="bg-ink-100 text-ink-600">{b ? `${b.mukhi}M` : '?'}</Chip>
+                const label = !b ? '?' : (b.varietyName ? b.varietyName : `${b.mukhi}M`)
+                return <Chip key={bid} className="bg-ink-100 text-ink-600">{label}</Chip>
               })}
             </div>
             <div className="text-lg font-bold tabular-nums mt-3">{inr(price)}</div>

@@ -224,16 +224,25 @@ export async function dispatchesRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Dispatch is already closed.' })
     }
 
-    // Resolve destination: exhibition OR retail store (Mumbai is source-only).
+    // Resolve destination: exhibition OR any retail store (Mumbai included).
+    // The earlier `$ne: 'loc_mum'` blocked vault → Mumbai dispatches from being
+    // accepted, stranding the stock in `reserved` state with no UI path forward.
     const ex = dsp.toExhibitionId ? await Exhibition.findById(dsp.toExhibitionId) : null
     const storeLoc = !ex
-      ? await Location.findOne({ _id: { $eq: dsp.toLocationId, $ne: 'loc_mum' }, type: 'retail_store' } as never)
+      ? await Location.findOne({ _id: dsp.toLocationId, type: 'retail_store' })
       : null
 
     // Code gate — match against exhibition's OR store's recommenderCodes.
-    const codes = [...(ex?.recommenderCodes ?? []), ...(storeLoc?.recommenderCodes ?? [])]
-    if (!codes.some((c) => c.code === code)) {
-      return reply.code(403).send({ error: 'Invalid recommender secret code.' })
+    // Exception: an INTERNAL move from the founder vault into Mumbai (the head
+    // office) is between the same business unit, so the recommender-code gate
+    // is skipped. External destinations (exhibitions, Delhi retail) still
+    // require the code as before.
+    const isInternalToMumbai = !ex && storeLoc?._id === 'loc_mum'
+    if (!isInternalToMumbai) {
+      const codes = [...(ex?.recommenderCodes ?? []), ...(storeLoc?.recommenderCodes ?? [])]
+      if (!codes.some((c) => c.code === code)) {
+        return reply.code(403).send({ error: 'Invalid recommender secret code.' })
+      }
     }
 
     const destLocId = ex?.locationId ?? storeLoc?._id
