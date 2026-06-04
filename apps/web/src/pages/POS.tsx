@@ -527,7 +527,15 @@ export function EditBillModal({ sale, onClose }: { sale: Sale; onClose: () => vo
         <Field label="Secret approval code"><input type="password" className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="••••" /></Field>
       </div>
       {err && <div className="text-sm text-red-600">{err}</div>}
-      <p className="text-[11px] text-ink-400 mt-1">Demo codes — Rohan: 4321 · Meera: 8765</p>
+      {/* Secret-code hint is scoped to the logged-in user — surfaces their own
+       *  code only when they're the picked Approving Recommender. This avoids
+       *  leaking other people's codes to whoever happens to be at the screen
+       *  (the founder was previously seeing every demo code laid out plainly).
+       *  Other recommenders' codes are not viewable here — the operator has to
+       *  know them, ask out-of-band, or look them up via the Users page. */}
+      {approverUserId === user?.id && user?.secretCode && (
+        <p className="text-[11px] text-ink-400 mt-1">Your code: <code className="font-semibold text-ink-600">{user.secretCode}</code></p>
+      )}
     </Modal>
   )
 }

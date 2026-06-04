@@ -476,6 +476,9 @@ export { Link as RouterLink }
 function ReturnBillModal({ sale, actor, onClose }: { sale: Sale; actor: ID; onClose: () => void }) {
   const db = useDb()
   const recs = db.users.filter((u) => u.role === 'recommender')
+  // The acting user — looked up from the store so we can surface their own
+  // approval code (and only theirs) when they pick themselves as approver.
+  const actingUser = db.users.find((u) => u.id === actor)
   const alreadyReturned = useMemo(() => returnedQuantities(db, sale.id), [db, sale.id])
   // Default pick: full remaining for unique items (qty=1, all-or-nothing), 0 for SKU multi-qty
   // so the operator explicitly chooses how many to return.
@@ -589,7 +592,12 @@ function ReturnBillModal({ sale, actor, onClose }: { sale: Sale; actor: ID; onCl
         <Field label="Secret approval code"><input type="password" className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="••••" /></Field>
       </div>
       {err && <div className="text-sm text-red-600 mt-2">{err}</div>}
-      <p className="text-[11px] text-ink-400 mt-1">Demo codes — Rohan: 4321 · Meera: 8765</p>
+      {/* Scoped secret-code hint — same rule as the bill-edit modal: surfaces
+       *  the LOGGED-IN user's own code only when they're also the picked
+       *  Approving Recommender. Other people's codes are never displayed. */}
+      {approverUserId === actor && actingUser?.secretCode && (
+        <p className="text-[11px] text-ink-400 mt-1">Your code: <code className="font-semibold text-ink-600">{actingUser.secretCode}</code></p>
+      )}
     </Modal>
   )
 }
