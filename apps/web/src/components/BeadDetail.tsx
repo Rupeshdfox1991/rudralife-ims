@@ -7,7 +7,8 @@ import { Modal, Chip, Tabs, Field, Avatar } from './ui'
 import { BarcodeImg, QrImg } from './Barcode'
 import { ConvertGradeModal, printBeadSticker, CONVERTIBLE_STATES } from './ConvertGrade'
 import { beadStateMeta, nextBeadStates, BEAD_STATE_META } from '@/lib/stateMachine'
-import { beadTimeline, locationName, userName, livePrice, isIndividuallyPriced, vendorLabelOf } from '@/lib/selectors'
+import { beadTimeline, locationName, userName, livePrice, isIndividuallyPriced, vendorLabelOf, resolvedCustodianId } from '@/lib/selectors'
+import { PUBLIC_BASE_URL } from '@/config'
 import { inr, formatDateTime, cn } from '@/lib/format'
 import type { Bead, BeadState, ID } from '@/lib/types'
 import { generateCertificatePdf, generateCertificateCard } from '@/lib/cert'
@@ -43,7 +44,7 @@ export function BeadDetail({ beadId, onClose }: { beadId: ID; onClose: () => voi
           </div>
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
             <Info icon={<MapPin size={14} />} label="Location" value={locationName(db, bead.locationId)} />
-            <Info icon={<UserIcon size={14} />} label="Custodian" value={userName(db, bead.custodianUserId)} />
+            <Info icon={<UserIcon size={14} />} label="Custodian" value={userName(db, resolvedCustodianId(db, bead))} />
             <Info icon={<FileText size={14} />} label="SKU" value={sku?.sku ?? '—'} />
             <Info icon={<ShieldCheck size={14} />} label="Certificate" value={cert?.certNo ?? '—'} />
           </div>
@@ -52,7 +53,11 @@ export function BeadDetail({ beadId, onClose }: { beadId: ID; onClose: () => voi
               <span className="text-xs text-ink-400">Price</span>
               <div className="text-lg font-bold">{isIndividuallyPriced(db, bead) && !bead.price ? <span className="text-amber-600 text-base">Pending</span> : inr(livePrice(db, bead))}</div>
             </div>
-            {can('costs.view') && <div><span className="text-xs text-ink-400">Cost</span><div className="text-sm text-ink-600">{inr(bead.costValue)}</div></div>}
+            {/* Per-bead acquisition cost is intentionally hidden on the bead
+              * detail surface — margin analysis lives on the cost-of-goods
+              * reports. The value still flows into `bead.costValue` (used by
+              * inventory valuation + margin selectors); it just isn't shown
+              * here to keep the operator-facing card focused on identity. */}
             {isIndividuallyPriced(db, bead) && (
               <div>
                 <span className="text-xs text-ink-400">Specification</span>
@@ -72,7 +77,11 @@ export function BeadDetail({ beadId, onClose }: { beadId: ID; onClose: () => voi
           {isIndividuallyPriced(db, bead) && <div className="text-[11px] text-amber-600 mt-1">Individually-priced product — price set per bead by the super admin (e.g. by diameter); barcode stays the same.</div>}
         </div>
         <div className="text-center shrink-0">
-          <QrImg value={bead.barcode} size={104} className="rounded-lg border border-ink-100" />
+          {/* QR encodes the deep-link URL to this bead's Passport so any phone
+            * QR reader opens the live passport page (after auth). Before, it
+            * carried only the raw barcode — useful as a USB scanner payload
+            * inside the web app, but did nothing when scanned from a phone. */}
+          <QrImg value={`${PUBLIC_BASE_URL}/reports/passport?q=${encodeURIComponent(bead.barcode)}`} size={104} className="rounded-lg border border-ink-100" />
         </div>
       </div>
 

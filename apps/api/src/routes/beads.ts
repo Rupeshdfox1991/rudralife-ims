@@ -18,6 +18,7 @@ import { Bead } from '../models/Bead.js'
 import { Movement } from '../models/Movement.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { Conversion } from '../models/Conversion.js'
+import { Location } from '../models/Location.js'
 import { requirePerm } from '../middleware/auth.js'
 
 const ListQuery = z.object({
@@ -264,7 +265,17 @@ export async function beadsRoutes(app: FastifyInstance) {
     if (!bead) return reply.code(404).send({ error: 'Bead not found.' })
     const from = bead.locationId
     bead.locationId = toLocationId
-    if (custodianUserId) bead.custodianUserId = custodianUserId
+    // Custodian rule: explicit override from the caller wins. Otherwise adopt
+    // the destination location's configured custodian so the bead always has a
+    // responsible person at its current home (Mumbai → u_store, vault →
+    // u_founder, etc.). Falls back to the bead's existing custodian if the
+    // destination has none configured. Mirrors the certify-beads placement rule.
+    if (custodianUserId) {
+      bead.custodianUserId = custodianUserId
+    } else {
+      const destLoc = await Location.findById(toLocationId, { custodianUserId: 1 }).lean()
+      if (destLoc?.custodianUserId) bead.custodianUserId = destLoc.custodianUserId
+    }
     await bead.save()
     await Movement.create({
       entityKind: 'bead', entityId: id, type: 'transfer',

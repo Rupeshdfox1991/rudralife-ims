@@ -10,6 +10,20 @@ export function userName(db: Database, id?: ID): string {
   return db.users.find((u) => u.id === id)?.name ?? '—'
 }
 
+/** Who's physically responsible for a bead right now. Prefers the bead's own
+ *  `custodianUserId` when set (e.g. a recommender personally carrying it for
+ *  an exhibition), otherwise falls back to the configured custodian of the
+ *  bead's current location (Mumbai → u_store / Sunita, Founder Vault →
+ *  u_founder, etc.). Returns undefined when neither has a custodian set —
+ *  render as "—" upstream. */
+export function resolvedCustodianId(
+  db: Database,
+  bead: { custodianUserId?: ID; locationId?: ID },
+): ID | undefined {
+  if (bead.custodianUserId) return bead.custodianUserId
+  return db.locations.find((l) => l.id === bead.locationId)?.custodianUserId
+}
+
 /**
  * Disambiguated exhibition display label — `<name> · <date range>`. Same name
  * can be reused across years (e.g. "Pune Spiritual Expo" runs annually); the
