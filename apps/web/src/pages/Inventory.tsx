@@ -10,7 +10,7 @@ import { EditStoreTeamModal } from '@/components/EditStoreTeamModal'
 import { BeadDetail } from '@/components/BeadDetail'
 import { ConvertGradeModal, CONVERTIBLE_STATES } from '@/components/ConvertGrade'
 import { beadStateMeta, lotStateMeta, NT_LOT_STATES, PRIORITY_META, priorityRank, COMBINATION_STATE_META } from '@/lib/stateMachine'
-import { locationName, locationDisplayName, userName, combinationPrice, exhibitionLabel, vendorLabelOf } from '@/lib/selectors'
+import { locationName, locationDisplayName, userName, combinationPrice, exhibitionLabel, vendorLabelOf, groupComponentChips } from '@/lib/selectors'
 import { beadMatches, comboMatches } from '@/lib/search'
 import { inr, formatDate } from '@/lib/format'
 import type { Bead, Combination, ID, Lot, TestPriority } from '@/lib/types'
@@ -598,11 +598,9 @@ function ReadyProductsView({ locationId }: { locationId?: ID } = {}) {
             <div className="text-xs text-ink-500 mt-0.5">{c.componentBeadIds.length} beads · {locationName(db, c.locationId)}</div>
             <div className="text-[11px] text-ink-400">by {userName(db, c.createdByUserId ?? c.makerUserId)} · {formatDate(c.createdAt)}</div>
             <div className="mt-2 flex flex-wrap gap-1">
-              {c.componentBeadIds.map((bid) => {
-                const b = db.beads.find((x) => x.id === bid)
-                const label = !b ? '?' : (b.varietyName ? b.varietyName : `${b.mukhi}M`)
-                return <Chip key={bid} className="bg-ink-100 text-ink-600">{label}</Chip>
-              })}
+              {groupComponentChips(db, c.componentBeadIds).map((g) => (
+                <Chip key={g.label} className="bg-ink-100 text-ink-600">{g.count}× {g.label}</Chip>
+              ))}
             </div>
             <div className="text-lg font-bold tabular-nums mt-3">{inr(price)}</div>
           </Card>

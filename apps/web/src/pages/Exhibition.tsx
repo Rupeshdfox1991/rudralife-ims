@@ -5,7 +5,7 @@ import { useDb } from '@/data/store'
 import { repo } from '@/data/repo'
 import { useAuth } from '@/contexts/AuthContext'
 import { Card, Chip, EmptyState, Modal, Field, Tabs } from '@/components/ui'
-import { exhibitionReconciliation, exhibitionLabel, userName, customerName, standaloneProducts, combinationPrice, livePrice, billPaymentStatus, BILL_PAYMENT_STATUS_META } from '@/lib/selectors'
+import { exhibitionReconciliation, exhibitionLabel, userName, customerName, standaloneProducts, combinationPrice, livePrice, billPaymentStatus, BILL_PAYMENT_STATUS_META, groupComponentChips } from '@/lib/selectors'
 import { ReportDiscrepancyModal } from '@/components/ReportDiscrepancyModal'
 import { FindOpenBillButton } from '@/components/FindOpenBill'
 import { beadMatches, comboMatches, findBeadByScan } from '@/lib/search'
@@ -255,10 +255,9 @@ export function ExhibitionProducts({ ex }: { ex: ExhibitionType }) {
                 <div className="text-xs text-ink-500 mt-0.5">{c.componentBeadIds.length} beads</div>
                 <div className="text-[11px] text-ink-400">by {userName(db, c.createdByUserId ?? c.makerUserId)} · {formatDate(c.createdAt)}</div>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {c.componentBeadIds.map((bid) => {
-                    const b = db.beads.find((x) => x.id === bid)
-                    return <Chip key={bid} className="bg-ink-100 text-ink-600">{b ? `${b.mukhi}M` : '?'}</Chip>
-                  })}
+                  {groupComponentChips(db, c.componentBeadIds).map((g) => (
+                    <Chip key={g.label} className="bg-ink-100 text-ink-600">{g.count}× {g.label}</Chip>
+                  ))}
                 </div>
                 <div className="text-lg font-bold tabular-nums mt-3">{inr(combinationPrice(db, c))}</div>
               </Card>

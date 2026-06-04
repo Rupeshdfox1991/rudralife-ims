@@ -8,7 +8,7 @@ import { PageHeader, Card, Chip, Modal, Field, EmptyState } from '@/components/u
 import { COMBINATION_STATE_META, BEAD_STATE_META } from '@/lib/stateMachine'
 import { inr, formatDate, formatDateTime } from '@/lib/format'
 import { productPrefix, buildProductBarcode, barcodeDataUrl } from '@/lib/barcode'
-import { userName, locationName, standaloneProducts, combinationPrice } from '@/lib/selectors'
+import { userName, locationName, standaloneProducts, combinationPrice, groupComponentChips } from '@/lib/selectors'
 import { beadMatches, findBeadByScan } from '@/lib/search'
 import type { Combination, CombinationType, ID } from '@/lib/types'
 
@@ -84,10 +84,9 @@ export default function Combinations() {
                 )}
                 <div className="text-xs text-ink-500 mt-0.5">{c.componentBeadIds.length} components · by {userName(db, c.createdByUserId ?? c.makerUserId)} · {formatDate(c.createdAt)}</div>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {c.componentBeadIds.map((bid) => {
-                    const b = db.beads.find((x) => x.id === bid)
-                    return <Chip key={bid} className="bg-ink-100 text-ink-600">{b ? `${b.mukhi}M` : '?'}</Chip>
-                  })}
+                  {groupComponentChips(db, c.componentBeadIds).map((g) => (
+                    <Chip key={g.label} className="bg-ink-100 text-ink-600">{g.count}× {g.label}</Chip>
+                  ))}
                 </div>
                 <div className="flex items-center justify-between mt-3">
                   <div className="text-lg font-bold tabular-nums">{inr(price)}</div>
@@ -249,7 +248,7 @@ function ViewModal({ combo, onClose }: { combo: Combination; onClose: () => void
                   <Chip className={meta.chip}>{meta.label}</Chip>
                   <span className="text-xs text-ink-600 flex items-center gap-1"><MapPin size={11} className="text-ink-400" /> {locationName(db, b.locationId)}</span>
                   {sale && <span className="text-[11px] text-ink-500">via <Link to={`/bills/${sale.id}`} className="font-medium text-brand-700 hover:underline">{sale.billNo}</Link></span>}
-                  <Link to={`/reports`} state={{ passport: b.barcode }} className="ml-auto text-[11px] text-brand-700 hover:underline">View passport →</Link>
+                  <Link to={`/reports/passport?q=${encodeURIComponent(b.barcode)}`} className="ml-auto text-[11px] text-brand-700 hover:underline">View passport →</Link>
                 </div>
               )
             })}

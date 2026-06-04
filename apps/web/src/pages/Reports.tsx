@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Sparkles, TrendingUp, Boxes, Users as UsersIcon, FlaskConical, Download, ScanLine, Package, BadgeCheck, Replace, Send, ShoppingCart, MapPin, X, Lock, History, Hourglass, Filter, Receipt, Unlink, Target, Route as RouteIcon, ChevronRight, ChevronDown, MessageSquare } from 'lucide-react'
 import { useDb } from '@/data/store'
 import { useAuth } from '@/contexts/AuthContext'
@@ -319,7 +319,21 @@ export function PassportPanel({ db }: { db: Database }) {
   const { can } = useAuth()
   const canSeeVendor = can('costs.view')
   const [mode, setMode] = useState<'single' | 'aged' | 'sold'>('single')
-  const [query, setQuery] = useState('')
+  // Deep-link support: when the panel is opened from another surface with
+  // `?q=<barcode>` (e.g. the "View passport" link on a broken-combination
+  // detail, the Away-From-Mumbai report row, or any future cross-link), pull
+  // the barcode out of the URL and seed the query so the passport loads
+  // immediately instead of dropping the user on a blank Reports landing page.
+  const [searchParams] = useSearchParams()
+  const initialQuery = searchParams.get('q') ?? ''
+  const [query, setQuery] = useState(initialQuery)
+  // If the URL changes (back/forward or another in-app deep link to the
+  // passport panel without unmounting), re-seed the field so the displayed
+  // bead matches the latest URL.
+  useEffect(() => {
+    const q = searchParams.get('q') ?? ''
+    if (q) { setQuery(q); setMode('single') }
+  }, [searchParams])
 
   const exact = useMemo(() => {
     const q = query.trim()

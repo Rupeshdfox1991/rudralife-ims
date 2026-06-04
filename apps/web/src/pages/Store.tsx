@@ -23,7 +23,7 @@ import { EditStoreTeamModal } from '@/components/EditStoreTeamModal'
 import { RecommenderCodeChip } from '@/components/RecommenderCodeChip'
 import { Avatar } from '@/components/ui'
 import { inr, formatDate, formatDateTime } from '@/lib/format'
-import { livePrice, combinationPrice, userName, locationName, customerName, userStores, storeStock, verifyStoreCode, pendingStoreDispatches, billPaymentStatus, BILL_PAYMENT_STATUS_META, standaloneProducts } from '@/lib/selectors'
+import { livePrice, combinationPrice, userName, locationName, customerName, userStores, storeStock, verifyStoreCode, pendingStoreDispatches, billPaymentStatus, BILL_PAYMENT_STATUS_META, standaloneProducts, groupComponentChips } from '@/lib/selectors'
 import { productPrefix, buildProductBarcode } from '@/lib/barcode'
 import { ConvertGradeModal, CONVERTIBLE_STATES } from '@/components/ConvertGrade'
 import { FindOpenBillButton } from '@/components/FindOpenBill'
@@ -1027,10 +1027,9 @@ function StoreProducts({ store, actor }: { store: LocationType; actor: ID }) {
                 <div className="text-xs text-ink-500 mt-0.5">{c.componentBeadIds.length} beads</div>
                 <div className="text-[11px] text-ink-400">by {userName(db, c.createdByUserId ?? c.makerUserId)} · {formatDate(c.createdAt)}</div>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {c.componentBeadIds.map((bid) => {
-                    const b = db.beads.find((x) => x.id === bid)
-                    return <Chip key={bid} className="bg-ink-100 text-ink-600">{b ? `${b.mukhi}M` : '?'}</Chip>
-                  })}
+                  {groupComponentChips(db, c.componentBeadIds).map((g) => (
+                    <Chip key={g.label} className="bg-ink-100 text-ink-600">{g.count}× {g.label}</Chip>
+                  ))}
                 </div>
                 <div className="text-lg font-bold tabular-nums mt-3">{inr(combinationPrice(db, c))}</div>
               </Card>

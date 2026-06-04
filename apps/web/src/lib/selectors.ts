@@ -2303,6 +2303,36 @@ export function awayFromMumbai(db: Database): AwayFromMumbaiReport {
   }
 }
 
+// ============================================================================
+// Component-chip grouping — collapses a combination's componentBeadIds into
+// `{count × label}` rows for the Ready products cards. So instead of showing
+// `1M  3M  3M  3M  4M  …` (20 chips), the Siddha Mala card reads
+// `1× 1M  3× 3M  3× 4M  …  1× Ganesh  1× Gaurishankar  1× 14M` (10 chips).
+//
+// Same `varietyName ? varietyName : ${mukhi}M` rule used everywhere else for
+// the chip label. Sort: numbered Mukhi first (ascending), then named varieties
+// alphabetically, then the "?" fallback (missing/deleted bead) at the very
+// end so it stands out.
+// ============================================================================
+export interface ComponentChipGroup { label: string; count: number }
+export function groupComponentChips(db: Database, componentBeadIds: ID[]): ComponentChipGroup[] {
+  const counts = new Map<string, number>()
+  for (const bid of componentBeadIds) {
+    const b = db.beads.find((x) => x.id === bid)
+    const label = !b ? '?' : (b.varietyName ? b.varietyName : `${b.mukhi}M`)
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  }
+  const sortKey = (l: string): number => {
+    if (l === '?') return 99999
+    const m = l.match(/^(\d+)M$/)
+    if (m) return parseInt(m[1], 10)
+    return 1000 + l.charCodeAt(0)
+  }
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => sortKey(a.label) - sortKey(b.label))
+}
+
 // helpers ------------------------------------------------------------------
 function group<T>(rows: T[], key: (t: T) => string, val: (t: T) => number) {
   const m = new Map<string, number>()
