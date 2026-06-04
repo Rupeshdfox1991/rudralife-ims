@@ -779,7 +779,7 @@ function VendorModal({ vendor, actor, onClose }: { vendor?: Vendor; actor: strin
     >
       {err && <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 mb-3">{err}</div>}
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Vendor name (optional)"><input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Himalayan Rudraksha Traders" /></Field>
+        <Field label="Vendor name (optional)"><input className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Sachin Sources" /></Field>
         <Field label="Vendor code" hint={vendor ? 'Unique code used across inventory labelling' : 'Auto-assigned on save (VND-…)'}>
           <input className="input bg-ink-50 text-ink-500 font-mono" value={vendor?.code ?? 'Auto-assigned'} disabled />
         </Field>

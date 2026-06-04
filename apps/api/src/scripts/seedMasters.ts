@@ -9,10 +9,16 @@ import { connectMongo, mongoose } from '../db.js'
 import { Vendor } from '../models/Vendor.js'
 import { Location } from '../models/Location.js'
 
+// Vendor master — current names + contacts. The client renamed the original
+// stub vendors (Himalayan / Java / Haridwar) through the Procurement UI on
+// 2026-06-03; this seed mirrors that live state so a fresh `seed:masters` run
+// doesn't bring the old names back. Idempotent — existing rows are skipped.
 const VENDORS = [
-  { _id: 'ven_1', code: 'VND-001', name: 'Himalayan Rudraksha Traders', contactPerson: 'Bishnu Thapa', phone: '+977 980 1234567', email: 'sales@himalayanrudraksha.np', address: 'Kathmandu, Nepal', rating: 5, notes: 'Premium Nepali sourcing, reliable on rare Mukhi.' },
-  { _id: 'ven_2', code: 'VND-002', name: 'Java Bead Imports', contactPerson: 'Andi Pratama', phone: '+62 812 3456 7890', email: 'andi@javabead.id', address: 'Surabaya, Indonesia', rating: 4, notes: 'Indonesian small-bead supply, good for combinations.' },
-  { _id: 'ven_3', code: 'VND-003', name: 'Haridwar Spiritual Supplies', contactPerson: 'Mahesh Sharma', phone: '+91 99999 88888', email: 'mahesh@haridwarspiritual.in', address: 'Haridwar, Uttarakhand', gstin: '05ABCDE1234F1Z5', rating: 3, notes: 'Domestic backup vendor.' },
+  { _id: 'ven_1', code: 'VND-001', name: 'Sachin Sources',      contactPerson: 'Sachin P',        phone: '+977 999999999',  email: 'sachinl@abc.com', address: 'Kathmandu, Nepal',          gstin: '27ASAPP9081G1ZG', rating: 5, notes: 'Premium source, 12-year relationship. Best for 5-7 Mukhi.' },
+  { _id: 'ven_2', code: 'VND-002', name: 'Nepal Origin',        contactPerson: 'Asha Tamang',     phone: '+977 8898002303', email: 'amar@abc.com',    address: 'Pokhara, Nepal',            gstin: '27ASAPP9081G1ZG', rating: 4, notes: 'Specialises in rare 14M+ Mukhi.' },
+  { _id: 'ven_3', code: 'VND-003', name: 'Sahyadri Farm House', contactPerson: 'Mayur Khairnar',  phone: '+91 8657433009',  email: 'mayur@abc.com',   address: 'Nashik, Maharashtra',       gstin: '27ABCDE1234F1Z5', rating: 4, notes: 'Domestic alternative for 5-6 Mukhi.' },
+  { _id: 'ven_4', code: 'VND-004', name: 'Saraswati',           contactPerson: 'Rupesh',          phone: '+91 8888888888',  email: 'rupesh@abc.com',  address: 'Bangalore, Karnataka',      gstin: '29MNOPQ5678G1Z2', rating: 3, notes: 'Bandh-grade beads, good 11M+.' },
+  { _id: 'ven_5', code: 'VND-005', name: 'Mt. Kailash',         contactPerson: 'Hyadri',          phone: '+91 99100 55510', email: 'test@abc.com',    address: 'Dehradun, Uttarakhand',     gstin: '05XYZAB9999H2Z9', rating: 5, notes: 'Reserved for 14M+ ultra-rare; small batches.' },
 ]
 
 const LOCATIONS = [

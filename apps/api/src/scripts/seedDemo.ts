@@ -160,12 +160,15 @@ async function main() {
   ])
 
   // ─── 3. Vendors ──────────────────────────────────────────────────────────
+  // Names + contact people match the live DB state. The client renamed these
+  // through the Procurement → Vendors UI during real onboarding (2026-06-03);
+  // re-seeds preserve the renames so a fresh demo doesn't undo their edits.
   await Vendor.create([
-    { _id: 'ven_1', code: 'VND-001', name: 'Himalayan Rudraksha Traders', contactPerson: 'Bishal Sharma', phone: '+977 9841 222 111', email: 'bishal@himalayanrt.com', address: 'Kathmandu, Nepal', gstin: 'NEPAL-EXIM-9911', rating: 5, notes: 'Premium source, 12-year relationship. Best for 5-7 Mukhi.' },
-    { _id: 'ven_2', code: 'VND-002', name: 'Nepal Origin Co.', contactPerson: 'Asha Tamang', phone: '+977 9810 333 444', email: 'asha@nepalorigin.com', address: 'Pokhara, Nepal', gstin: 'NEPAL-EXIM-7710', rating: 4, notes: 'Specialises in rare 14M+ Mukhi.' },
-    { _id: 'ven_3', code: 'VND-003', name: 'Sahyadri Sourcers', contactPerson: 'Manoj Bhosale', phone: '+91 98220 11122', email: 'manoj@sahyadrisource.in', address: 'Pune, Maharashtra', gstin: '27ABCDE1234F1Z5', rating: 4, notes: 'Domestic alternative for 5-6 Mukhi.' },
-    { _id: 'ven_4', code: 'VND-004', name: 'Saraswati Beads Pvt Ltd', contactPerson: 'Geetha Rao', phone: '+91 98456 88899', email: 'geetha@saraswatibeads.com', address: 'Bangalore, Karnataka', gstin: '29MNOPQ5678G1Z2', rating: 3, notes: 'Bandh-grade beads, good 11M+.' },
-    { _id: 'ven_5', code: 'VND-005', name: 'Mt. Kailash Imports', contactPerson: 'Tenzin Norbu', phone: '+91 99100 55510', email: 'tenzin@mtkailash.in', address: 'Dehradun, Uttarakhand', gstin: '05XYZAB9999H2Z9', rating: 5, notes: 'Reserved for 14M+ ultra-rare; small batches.' },
+    { _id: 'ven_1', code: 'VND-001', name: 'Sachin Sources',      contactPerson: 'Sachin P',        phone: '+977 999999999',  email: 'sachinl@abc.com', address: 'Kathmandu, Nepal',          gstin: '27ASAPP9081G1ZG', rating: 5, notes: 'Premium source, 12-year relationship. Best for 5-7 Mukhi.' },
+    { _id: 'ven_2', code: 'VND-002', name: 'Nepal Origin',        contactPerson: 'Asha Tamang',     phone: '+977 8898002303', email: 'amar@abc.com',    address: 'Pokhara, Nepal',            gstin: '27ASAPP9081G1ZG', rating: 4, notes: 'Specialises in rare 14M+ Mukhi.' },
+    { _id: 'ven_3', code: 'VND-003', name: 'Sahyadri Farm House', contactPerson: 'Mayur Khairnar',  phone: '+91 8657433009',  email: 'mayur@abc.com',   address: 'Nashik, Maharashtra',       gstin: '27ABCDE1234F1Z5', rating: 4, notes: 'Domestic alternative for 5-6 Mukhi.' },
+    { _id: 'ven_4', code: 'VND-004', name: 'Saraswati',           contactPerson: 'Rupesh',          phone: '+91 8888888888',  email: 'rupesh@abc.com',  address: 'Bangalore, Karnataka',      gstin: '29MNOPQ5678G1Z2', rating: 3, notes: 'Bandh-grade beads, good 11M+.' },
+    { _id: 'ven_5', code: 'VND-005', name: 'Mt. Kailash',         contactPerson: 'Hyadri',          phone: '+91 99100 55510', email: 'test@abc.com',    address: 'Dehradun, Uttarakhand',     gstin: '05XYZAB9999H2Z9', rating: 5, notes: 'Reserved for 14M+ ultra-rare; small batches.' },
   ])
 
   // ─── 4. Catalog: SizeGrades + SKUs ───────────────────────────────────────

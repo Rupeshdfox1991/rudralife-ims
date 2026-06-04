@@ -39,10 +39,14 @@ export function seedDatabase(): Database {
     { id: 'u_support', name: 'Anil Verma', email: 'support@rudralife.com', role: 'support', active: true, avatarColor: '#0891b2', createdAt: ago(260) },
   ]
 
+  // Legacy local-first vendor seed — only fills the browser's in-memory db
+  // BEFORE the post-login refreshMasters() pulls live MongoDB data. Kept in
+  // sync with the API seed so the brief pre-refresh paint doesn't show the
+  // original Himalayan / Java / Haridwar names.
   const vendors: Vendor[] = [
-    { id: 'ven_1', code: 'VND-001', name: 'Himalayan Rudraksha Traders', contactPerson: 'Bishnu Thapa', phone: '+977 980 1234567', email: 'sales@himalayanrudraksha.np', address: 'Kathmandu, Nepal', gstin: undefined, rating: 5, notes: 'Premium Nepali sourcing, reliable on rare Mukhi.', createdAt: ago(390) },
-    { id: 'ven_2', code: 'VND-002', name: 'Java Bead Imports', contactPerson: 'Andi Pratama', phone: '+62 812 3456 7890', email: 'andi@javabead.id', address: 'Surabaya, Indonesia', rating: 4, notes: 'Indonesian small-bead supply, good for combinations.', createdAt: ago(380) },
-    { id: 'ven_3', code: 'VND-003', name: 'Haridwar Spiritual Supplies', contactPerson: 'Mahesh Sharma', phone: '+91 99999 88888', email: 'mahesh@haridwarspiritual.in', address: 'Haridwar, Uttarakhand', gstin: '05ABCDE1234F1Z5', rating: 3, notes: 'Domestic backup vendor.', createdAt: ago(370) },
+    { id: 'ven_1', code: 'VND-001', name: 'Sachin Sources',      contactPerson: 'Sachin P',        phone: '+977 999999999',  email: 'sachinl@abc.com', address: 'Kathmandu, Nepal',          gstin: '27ASAPP9081G1ZG', rating: 5, notes: 'Premium source, 12-year relationship. Best for 5-7 Mukhi.', createdAt: ago(390) },
+    { id: 'ven_2', code: 'VND-002', name: 'Nepal Origin',        contactPerson: 'Asha Tamang',     phone: '+977 8898002303', email: 'amar@abc.com',    address: 'Pokhara, Nepal',            gstin: '27ASAPP9081G1ZG', rating: 4, notes: 'Specialises in rare 14M+ Mukhi.',                              createdAt: ago(380) },
+    { id: 'ven_3', code: 'VND-003', name: 'Sahyadri Farm House', contactPerson: 'Mayur Khairnar',  phone: '+91 8657433009',  email: 'mayur@abc.com',   address: 'Nashik, Maharashtra',       gstin: '27ABCDE1234F1Z5', rating: 4, notes: 'Domestic alternative for 5-6 Mukhi.',                          createdAt: ago(370) },
   ]
 
   const locations: Location[] = [
